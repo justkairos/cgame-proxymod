@@ -1,0 +1,38 @@
+=============================
+CVAR: mdd_overbounce_min_fall
+=============================
+
+1. Information
+2. Usage examples
+3. See also
+
+-----------------------------
+mdd_overbounce_min_fall <ups>
+-----------------------------
+
+--------------
+1. Information
+--------------
+Slowest fall that +mdd_overbounce_jump treats as an overbounce landing.
+
+The downward speed, in ups, a landing needs before +mdd_overbounce_jump counts it as an overbounce. Low values catch the small overbounces you get off low steps, several in a row; an overbounce turns the fall speed into horizontal speed, so a small one adds little but they add up.
+
+Raise it if the key jumps where you don't want it to, such as when you drop onto a downward slope while moving down along it, which can look like the start of an overbounce. It was a fixed 200 before this variable existed. Values below 1 count as 1.
+
+Default: "20"   Added: 2026-12-01
+
+-----------------
+2. Usage examples
+-----------------
+mdd_overbounce_min_fall 20
+    The default: nearly every overbounce gets its jump.
+
+mdd_overbounce_min_fall 200
+    Only overbounces from a real fall, as it used to be.
+
+-----------
+3. See also
+-----------
++mdd_overbounce_jump, mdd_overbounce_debug
+mdd_help mdd for the overview.
+

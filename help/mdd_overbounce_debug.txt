@@ -6,16 +6,19 @@ CVAR: mdd_overbounce_debug
 2. Usage examples
 3. See also
 
---------------------------
-mdd_overbounce_debug <0|1>
---------------------------
+----------------------------
+mdd_overbounce_debug <0|1|2>
+----------------------------
 
 --------------
 1. Information
 --------------
 Console output for the overbounce buttons.
 
-Console output for +mdd_overbounce_jump: pending overbounce, overbounce speed, when the jump was pressed or why not.
+Console output for +mdd_overbounce_jump.
+
+1: pending overbounce, overbounce speed, when the jump was pressed or why not.
+2: also one line for every landing with the velocity before and after it, overbounce or not. If nothing but these lines shows up, the landing was not an overbounce.
 
 Default: "0"   Added: 2026-10-20
 
@@ -25,9 +28,12 @@ Default: "0"   Added: 2026-10-20
 mdd_overbounce_debug 1
     Check why an overbounce jump didn't happen.
 
+mdd_overbounce_debug 2
+    See every landing, to tell 'no overbounce happened' from 'it was missed'.
+
 -----------
 3. See also
 -----------
-+mdd_overbounce_jump, +mdd_overbounce_zero
++mdd_overbounce_jump, mdd_overbounce_min_fall, +mdd_overbounce_zero
 mdd_help mdd for the overview.
 

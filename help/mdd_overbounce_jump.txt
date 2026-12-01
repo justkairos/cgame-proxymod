@@ -24,7 +24,7 @@ Added: 2026-10-20
 -----------------
 2. How it decides
 -----------------
-An overbounce landing is detected from the predicted player state: grounded while the z velocity is still large negative and still decreasing (a normal or slope landing always raises it). The next time the velocity changes the overbounce has happened and jump is pressed. With pmove_fixed that in-between state is sometimes never visible (both steps run inside one usercmd); then the overbounce is recognised afterwards, from the fall speed having turned into the same speed along the floor.
+An overbounce landing is detected from the predicted player state: grounded while the z velocity is still negative and still decreasing (a normal or slope landing always raises it). How fast the fall has to be is set by mdd_overbounce_min_fall, so small overbounces off a low step count too. The next time the velocity changes the overbounce has happened and jump is pressed. With pmove_fixed that in-between state is sometimes never visible (both steps run inside one usercmd); then the overbounce is recognised afterwards, from the fall speed having turned into the same speed along the floor. That only works for an overbounce worth 60 ups or more: a smaller one that arrives this way can't be told from a normal landing and gets no jump.
 
 The faster the fall and the slower you move sideways, the more upward speed the overbounce leaves (0.001 x fall speed squared / horizontal speed). Above 10 ups the engine takes you off the ground for a short hop before you can jump. The jump key is pressed during that hop and held until the landing jumps, however long the hop is (up to 5 s).
 
@@ -52,6 +52,6 @@ mdd_overbounce_debug 1
 -----------
 5. See also
 -----------
-+mdd_overbounce_zero, mdd_overbounce_debug, +mdd_autojump, +mdd_rocketjump_overbounce
++mdd_overbounce_zero, mdd_overbounce_min_fall, mdd_overbounce_debug, +mdd_autojump, +mdd_rocketjump_overbounce
 mdd_help mdd for the overview.
 

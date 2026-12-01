@@ -26,6 +26,7 @@
   "mdd_jumpshoot_pad_delay",
   "mdd_overbounce_debug",
   "mdd_overbounce_jump",
+  "mdd_overbounce_min_fall",
   "mdd_overbounce_zero",
   "mdd_player_trajectory",
   "mdd_player_trajectory_debug",

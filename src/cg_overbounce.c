@@ -11,7 +11,7 @@
          i.e. the fall speed is kept but redirected along the floor.                      -> "OB speed"
     cmd3 jump with the OB speed.
 
-  We detect "pending" from the predicted player state (grounded, large negative z velocity that still
+  We detect "pending" from the predicted player state (grounded, a negative z velocity that still
   decreased by gravity since last frame - a normal or slope landing always raises it), wait until the
   velocity changes (cmd2 ran) and tap jump so it lands in cmd3.
   ==============================
@@ -26,9 +26,11 @@
 #include <math.h>
 #include <stdio.h>
 
-#define OB_MIN_FALL_SPEED  200.f // z velocity must be below -this while grounded to count as an OB landing
-#define OB_PENDING_TIMEOUT 100   // ms; give up if the OB frame never shows up
-#define OB_JUMP_TIMEOUT    200   // ms a jump press waits on the ground for its jump
+// A landing that arrives already converted is told from a normal landing by the speed it kept, and that takes
+// an OB worth at least this much horizontal speed: running on the ground adds up to ~26 ups a frame as well.
+#define OB_MIN_SEEN_GAIN   60.f
+#define OB_PENDING_TIMEOUT 100 // ms; give up if the OB frame never shows up
+#define OB_JUMP_TIMEOUT    200 // ms a jump press waits on the ground for its jump
 // After an OB the clip leaves an upward z of 0.001 * V^2 / h (V fall speed, h horizontal speed). Above 10 ups
 // PM_GroundTrace takes that as "jumping away" and the player hops: for 2 * vz / gravity seconds, so the faster
 // the fall the longer. The jump key is pressed during the hop and held until the landing jumps.
@@ -36,9 +38,11 @@
 #define OB_REGROUND_MAX    5000 // ms
 
 static vmCvar_t overbounce_debug;
+static vmCvar_t overbounce_min_fall;
 
 static cvarTable_t overbounce_cvars[] = {
   { &overbounce_debug, "mdd_overbounce_debug", "0", CVAR_ARCHIVE_ND },
+  { &overbounce_min_fall, "mdd_overbounce_min_fall", "20", CVAR_ARCHIVE_ND },
 };
 
 static qboolean held_overbounce_jump;
@@ -203,6 +207,22 @@ void run_overbounce(void)
   float const h     = VectorLength2(ps->velocity);
   float const speed = VectorLength(ps->velocity);
 
+  // z velocity must be below -this on the landing to count as an overbounce (mdd_overbounce_min_fall)
+  float const min_fall = overbounce_min_fall.value > 1.f ? overbounce_min_fall.value : 1.f;
+  // the horizontal speed an OB of the fall a frame ago would add
+  float const ob_gain = prev_speed - prev_h;
+
+  if (overbounce_debug.integer >= 2 && !inactive && on_ground && prev_ground == ENTITYNUM_NONE)
+    trap_Print(vaf(
+      "^5[overbounce] landing at %i: vz %.0f -> %.0f, horizontal %.0f -> %.0f, total %.0f -> %.0f\n",
+      cg.time,
+      prev_vz,
+      vz,
+      prev_h,
+      h,
+      prev_speed,
+      speed));
+
   if (inactive)
   {
     pending      = qfalse;
@@ -238,7 +258,7 @@ void run_overbounce(void)
           speed));
     }
   }
-  else if (on_ground && prev_ground == ENTITYNUM_NONE && vz < -OB_MIN_FALL_SPEED && vz < prev_vz)
+  else if (on_ground && prev_ground == ENTITYNUM_NONE && vz < -min_fall && vz < prev_vz)
   {
     // landed inside the ground gap without the velocity being clipped: an overbounce is about to happen
     pending      = qtrue;
@@ -248,13 +268,14 @@ void run_overbounce(void)
       trap_Print(vaf("^3[overbounce] pending at %i: grounded with vz %.0f (prev %.0f)\n", cg.time, vz, prev_vz));
   }
   else if (
-    prev_ground == ENTITYNUM_NONE && prev_vz < -OB_MIN_FALL_SPEED && vz > .5f * prev_vz &&
-    h > prev_h + .5f * -prev_vz && fabsf(speed - prev_speed) < .1f * prev_speed + 50.f)
+    prev_ground == ENTITYNUM_NONE && prev_vz < -min_fall && vz > .5f * prev_vz && ob_gain >= OB_MIN_SEEN_GAIN &&
+    h > prev_h + .5f * ob_gain && fabsf(speed - prev_speed) < .1f * prev_speed + 50.f)
   {
     // The pending state was never visible: with pmove_fixed one usercmd in three runs two pmoves, and when
     // those are the landing and the conversion, the first thing we see is the result - airborne and falling
-    // a frame ago, now the fall speed is gone and the same speed points along the floor. (A normal landing
-    // loses the fall speed, a knockback does not keep the total.)
+    // a frame ago, now the fall speed is gone and the same speed points along the floor: the horizontal speed
+    // went from h to about sqrt(h^2 + vz^2). (A normal landing loses the fall speed, a knockback does not keep
+    // the total.)
     jump_with_ob(ps, on_ground, "conversion already done");
   }
 

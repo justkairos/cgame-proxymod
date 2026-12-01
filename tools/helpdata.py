@@ -491,10 +491,13 @@ E(name="mdd_overbounce_jump", kind="button", group="overbounce",
      "overbounce jump."),
     ("How it decides",
      "An overbounce landing is detected from the predicted player state: grounded while the z velocity is still "
-     "large negative and still decreasing (a normal or slope landing always raises it). The next time the "
+     "negative and still decreasing (a normal or slope landing always raises it). How fast the fall has to be is "
+     "set by mdd_overbounce_min_fall, so small overbounces off a low step count too. The next time the "
      "velocity changes the overbounce has happened and jump is pressed. With pmove_fixed that in-between state "
      "is sometimes never visible (both steps run inside one usercmd); then the overbounce is recognised "
-     "afterwards, from the fall speed having turned into the same speed along the floor.\n\n"
+     "afterwards, from the fall speed having turned into the same speed along the floor. That only works for an "
+     "overbounce worth 60 ups or more: a smaller one that arrives this way can't be told from a normal landing and "
+     "gets no jump.\n\n"
      "The faster the fall and the slower you move sideways, the more upward speed the overbounce leaves (0.001 x "
      "fall speed squared / horizontal speed). Above 10 ups the engine takes you off the ground for a short hop "
      "before you can jump. The jump key is pressed during that hop and held until the landing jumps, however "
@@ -508,7 +511,8 @@ E(name="mdd_overbounce_jump", kind="button", group="overbounce",
     ("bind space \"+mdd_overbounce_jump;+mdd_autojump\"", "Overbounce jump when there is one, a normal landing jump otherwise."),
     ("mdd_overbounce_debug 1", "See whether a landing was recognised as an overbounce."),
   ],
-  related=["mdd_overbounce_zero", "mdd_overbounce_debug", "mdd_autojump", "mdd_rocketjump_overbounce"])
+  related=["mdd_overbounce_zero", "mdd_overbounce_min_fall", "mdd_overbounce_debug", "mdd_autojump",
+           "mdd_rocketjump_overbounce"])
 
 E(name="mdd_overbounce_zero", kind="button", group="overbounce",
   usage=["bind <key> +mdd_overbounce_zero"],
@@ -530,13 +534,30 @@ E(name="mdd_overbounce_zero", kind="button", group="overbounce",
   related=["mdd_overbounce_jump", "mdd_overbounce_debug"])
 
 E(name="mdd_overbounce_debug", kind="cvar", group="overbounce", default="0",
-  usage=["mdd_overbounce_debug <0|1>"],
+  usage=["mdd_overbounce_debug <0|1|2>"],
   summary="Console output for the overbounce buttons.",
   sections=[("Information",
-             "Console output for +mdd_overbounce_jump: pending overbounce, overbounce speed, when the jump was pressed "
-             "or why not.")],
-  examples=[("mdd_overbounce_debug 1", "Check why an overbounce jump didn't happen.")],
-  related=["mdd_overbounce_jump", "mdd_overbounce_zero"])
+             "Console output for +mdd_overbounce_jump.\n\n"
+             "1: pending overbounce, overbounce speed, when the jump was pressed or why not.\n"
+             "2: also one line for every landing with the velocity before and after it, overbounce or not. If "
+             "nothing but these lines shows up, the landing was not an overbounce.")],
+  examples=[("mdd_overbounce_debug 1", "Check why an overbounce jump didn't happen."),
+            ("mdd_overbounce_debug 2", "See every landing, to tell 'no overbounce happened' from 'it was missed'.")],
+  related=["mdd_overbounce_jump", "mdd_overbounce_min_fall", "mdd_overbounce_zero"])
+
+E(name="mdd_overbounce_min_fall", kind="cvar", group="overbounce", default="20",
+  usage=["mdd_overbounce_min_fall <ups>"],
+  summary="Slowest fall that +mdd_overbounce_jump treats as an overbounce landing.",
+  sections=[("Information",
+             "The downward speed, in ups, a landing needs before +mdd_overbounce_jump counts it as an overbounce. "
+             "Low values catch the small overbounces you get off low steps, several in a row; an overbounce turns "
+             "the fall speed into horizontal speed, so a small one adds little but they add up.\n\n"
+             "Raise it if the key jumps where you don't want it to, such as when you drop onto a downward slope "
+             "while moving down along it, which can look like the start of an overbounce. It was a fixed 200 before "
+             "this variable existed. Values below 1 count as 1.")],
+  examples=[("mdd_overbounce_min_fall 20", "The default: nearly every overbounce gets its jump."),
+            ("mdd_overbounce_min_fall 200", "Only overbounces from a real fall, as it used to be.")],
+  related=["mdd_overbounce_jump", "mdd_overbounce_debug"])
 
 E(name="mdd_autojump", kind="button", group="overbounce",
   usage=["bind <key> +mdd_autojump"],
