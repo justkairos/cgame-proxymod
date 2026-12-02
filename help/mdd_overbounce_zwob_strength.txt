@@ -1,0 +1,42 @@
+==================================
+CVAR: mdd_overbounce_zwob_strength
+==================================
+
+1. Information
+2. Usage examples
+3. See also
+
+-----------------------------------
+mdd_overbounce_zwob_strength <1-24>
+-----------------------------------
+
+--------------
+1. Information
+--------------
+The forwardmove +mdd_overbounce_zwob puts into the overbounce: lower launches steeper.
+
+The forwardmove (1 to 24) of the usercmd that converts the overbounce. It adds 0.2016 ups of horizontal speed per unit on VQ3 and 0.3024 on CPM, so 1 to 4 on VQ3 (1 to 3 on CPM) are the values below 1 ups. The launch angle above the floor is atan(0.001 x fall speed / that speed):
+
+VQ3, fall speed 500:  1 = 68 deg, 2 = 51, 3 = 40, 4 = 32, 8 = 17
+VQ3, fall speed 1000: 1 = 79 deg, 2 = 68, 3 = 59, 4 = 51, 8 = 32
+CPM, fall speed 1000: 1 = 73 deg, 2 = 59, 3 = 48, 4 = 40, 8 = 22
+
+24 is the limit because above it the forwardmove would move you during the fall: up to there the air acceleration of one step is under half a unit and is rounded away.
+
+Default: "2"   Added: 2026-12-02
+
+-----------------
+2. Usage examples
+-----------------
+mdd_overbounce_zwob_strength 1
+    Steepest.
+
+mdd_overbounce_zwob_strength 4
+    The flattest launch that still has under 1 ups on VQ3.
+
+-----------
+3. See also
+-----------
++mdd_overbounce_zwob, mdd_overbounce_debug
+mdd_help mdd for the overview.
+

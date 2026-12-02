@@ -30,8 +30,13 @@ typedef enum
   K_RIGHT,
   K_LOOKUP,
   K_LOOKDOWN,
+  K_STRAFE,
   K_COUNT
 } vkey_t;
+
+// What cgame last told the engine to scale the mouse by (CG_SETUSERCMDVALUE: below 1 while zoomed)
+void  set_sensitivity_scale(float scale);
+float sensitivity_scale(void);
 
 // hold / release a key (no-op if already in that state)
 void set_key(vkey_t k, qboolean down);

@@ -41,6 +41,6 @@ bind mouse5 "+mdd_overbounce_zero"
 -----------
 4. See also
 -----------
-+mdd_overbounce_jump, mdd_overbounce_debug
++mdd_overbounce_jump, +mdd_overbounce_zwob, mdd_overbounce_debug
 mdd_help mdd for the overview.
 

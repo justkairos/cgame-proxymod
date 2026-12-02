@@ -531,7 +531,7 @@ E(name="mdd_overbounce_zero", kind="button", group="overbounce",
     ("bind mouse5 +mdd_overbounce_zero", "Fall from an overbounce height holding mouse5 to bounce straight back up."),
     ("bind mouse5 \"+mdd_overbounce_zero\"", "After a straight-down +mdd_rocketjump_overbounce, hold it during the fall to keep the bounce vertical."),
   ],
-  related=["mdd_overbounce_jump", "mdd_overbounce_debug"])
+  related=["mdd_overbounce_jump", "mdd_overbounce_zwob", "mdd_overbounce_debug"])
 
 E(name="mdd_overbounce_debug", kind="cvar", group="overbounce", default="0",
   usage=["mdd_overbounce_debug <0|1|2>"],
@@ -544,6 +544,56 @@ E(name="mdd_overbounce_debug", kind="cvar", group="overbounce", default="0",
   examples=[("mdd_overbounce_debug 1", "Check why an overbounce jump didn't happen."),
             ("mdd_overbounce_debug 2", "See every landing, to tell 'no overbounce happened' from 'it was missed'.")],
   related=["mdd_overbounce_jump", "mdd_overbounce_min_fall", "mdd_overbounce_zero"])
+
+E(name="mdd_overbounce_zwob", kind="button", group="overbounce",
+  usage=["bind <key> +mdd_overbounce_zwob"],
+  summary="Diagonal overbounce out of a fall: launches you up and forward at the full fall speed.",
+  sections=[
+    ("Information",
+     "Hold it during a fall onto an overbounce height. First it brings your horizontal speed to exactly 0, the way "
+     "+mdd_overbounce_zero does. Then it holds +strafe and moves the mouse forward by the same few counts every "
+     "frame until you land, so the usercmd in which the overbounce happens carries a very small forwardmove. The "
+     "overbounce turns that into a launch at the full fall speed, up and toward where you are looking. It does "
+     "nothing more until you let go of the key.\n\n"
+     "mdd_overbounce_zwob_strength picks the forwardmove, and with it how steep the launch is."),
+    ("Why the mouse",
+     "The overbounce launches along (h, 0.001 x fall speed), where h is the horizontal speed that one usercmd adds: "
+     "0.2016 x forwardmove on VQ3, 0.3024 on CPM. A forwardmove of 0 is the vertical overbounce. Keys can't make a "
+     "forwardmove below 8, and the launches steeper than that need 1 to 4. With +strafe held the engine turns mouse "
+     "movement into forwardmove (m_forward x sensitivity x counts), which can be that small.\n\n"
+     "A cgame has no way to move the mouse through the engine, so this button moves the real Windows mouse. That "
+     "makes it the one button that does not go through the engine's own commands, and it only works on Windows with "
+     "raw mouse input (in_mouse 1). It works out the counts from sensitivity, m_forward and the zoom, and needs "
+     "cl_mouseAccel 0. Some combinations of sensitivity and m_forward can't make every strength; it then uses the "
+     "closest one and says so."),
+    ("Notes",
+     "Keep your hand off the mouse while it is held: your own movement is added to what it sends, forward and "
+     "sideways, and changes the launch. You can't turn while it holds +strafe either.\n\n"
+     "mdd_overbounce_debug 1 prints the counts it sends, and after the landing the launch speed and angle together "
+     "with the forwardmove of the last usercmds, which shows whether the mouse movement arrived as intended."),
+  ],
+  examples=[
+    ("bind mouse5 +mdd_overbounce_zwob", "Fall onto an overbounce height holding mouse5: you are launched up and forward."),
+    ("mdd_overbounce_zwob_strength 1; bind mouse5 +mdd_overbounce_zwob", "The steepest launch."),
+    ("mdd_overbounce_debug 1", "See what was sent and what the usercmds carried."),
+  ],
+  related=["mdd_overbounce_zwob_strength", "mdd_overbounce_zero", "mdd_overbounce_jump", "mdd_overbounce_debug"])
+
+E(name="mdd_overbounce_zwob_strength", kind="cvar", group="overbounce", default="2",
+  usage=["mdd_overbounce_zwob_strength <1-24>"],
+  summary="The forwardmove +mdd_overbounce_zwob puts into the overbounce: lower launches steeper.",
+  sections=[("Information",
+             "The forwardmove (1 to 24) of the usercmd that converts the overbounce. It adds 0.2016 ups of "
+             "horizontal speed per unit on VQ3 and 0.3024 on CPM, so 1 to 4 on VQ3 (1 to 3 on CPM) are the values "
+             "below 1 ups. The launch angle above the floor is atan(0.001 x fall speed / that speed):\n\n"
+             "VQ3, fall speed 500:  1 = 68 deg, 2 = 51, 3 = 40, 4 = 32, 8 = 17\n"
+             "VQ3, fall speed 1000: 1 = 79 deg, 2 = 68, 3 = 59, 4 = 51, 8 = 32\n"
+             "CPM, fall speed 1000: 1 = 73 deg, 2 = 59, 3 = 48, 4 = 40, 8 = 22\n\n"
+             "24 is the limit because above it the forwardmove would move you during the fall: up to there the air "
+             "acceleration of one step is under half a unit and is rounded away.")],
+  examples=[("mdd_overbounce_zwob_strength 1", "Steepest."),
+            ("mdd_overbounce_zwob_strength 4", "The flattest launch that still has under 1 ups on VQ3.")],
+  related=["mdd_overbounce_zwob", "mdd_overbounce_debug"])
 
 E(name="mdd_overbounce_min_fall", kind="cvar", group="overbounce", default="20",
   usage=["mdd_overbounce_min_fall <ups>"],

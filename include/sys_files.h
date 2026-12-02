@@ -20,6 +20,10 @@ int sys_list_dir(char const* path, sys_dir_cb cb, void* ctx);
 // or the platform has none we can reach (only Windows is implemented).
 int sys_set_clipboard(char const* text);
 
+// Moves the mouse by dx, dy counts, as if the user had (relative motion, picked up by a program that reads raw
+// mouse input). Returns 0 if that failed or the platform has no way we use (only Windows is implemented).
+int sys_mouse_move(int dx, int dy);
+
 // 64-bit file positions for archives larger than 2 GB
 #include <stdio.h>
 int       sys_seek(FILE* f, long long offset, int whence);

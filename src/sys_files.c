@@ -88,6 +88,17 @@ int sys_set_clipboard(char const* text)
   return ok;
 }
 
+int sys_mouse_move(int dx, int dy)
+{
+  INPUT in;
+  memset(&in, 0, sizeof(in));
+  in.type       = INPUT_MOUSE;
+  in.mi.dx      = dx;
+  in.mi.dy      = dy;
+  in.mi.dwFlags = MOUSEEVENTF_MOVE; // relative
+  return SendInput(1, &in, sizeof(in)) == 1;
+}
+
 int sys_seek(FILE* f, long long offset, int whence)
 {
   return _fseeki64(f, offset, whence);
@@ -139,6 +150,13 @@ int sys_list_dir(char const* path, sys_dir_cb cb, void* ctx)
 int sys_set_clipboard(char const* text)
 {
   (void)text;
+  return 0;
+}
+
+int sys_mouse_move(int dx, int dy)
+{
+  (void)dx;
+  (void)dy;
   return 0;
 }
 

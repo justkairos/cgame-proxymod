@@ -67,6 +67,8 @@ mdd_rocketjump_overbounce_debug              Console checks, RESULT line and rjo
 +mdd_overbounce_jump                         Jumps on the first usercmd after an overbounce landing gave you its speed.
 +mdd_overbounce_zero                         Brings your horizontal velocity to exactly 0 in the air, for a vertical overbounce.
 mdd_overbounce_debug                         Console output for the overbounce buttons.
++mdd_overbounce_zwob                         Diagonal overbounce out of a fall: launches you up and forward at the full fall speed.
+mdd_overbounce_zwob_strength                 The forwardmove +mdd_overbounce_zwob puts into the overbounce: lower launches steeper.
 mdd_overbounce_min_fall                      Slowest fall that +mdd_overbounce_jump treats as an overbounce landing.
 +mdd_autojump                                Presses jump every time you land, in the landing usercmd itself.
 mdd_autojump_stagger_min                     Shortest hold of an autojump press.

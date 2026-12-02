@@ -22,9 +22,12 @@
 #include "cg_input.h"
 #include "cg_local.h"
 #include "cg_utils.h"
+#include "sys_files.h"
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 // A landing that arrives already converted is told from a normal landing by the speed it kept, and that takes
 // an OB worth at least this much horizontal speed: running on the ground adds up to ~26 ups a frame as well.
@@ -37,16 +40,23 @@
 #define OB_REGROUND_MARGIN 250  // ms on top of the computed hop time
 #define OB_REGROUND_MAX    5000 // ms
 
+// +mdd_overbounce_zwob: the forwardmove it asks for. Above this the air acceleration of one pmove
+// (frametime * 320 / 127 * forwardmove) no longer rounds away and the player would drift during the fall.
+#define ZWOB_MAX_STRENGTH 24
+
 static vmCvar_t overbounce_debug;
 static vmCvar_t overbounce_min_fall;
+static vmCvar_t zwob_strength;
 
 static cvarTable_t overbounce_cvars[] = {
   { &overbounce_debug, "mdd_overbounce_debug", "0", CVAR_ARCHIVE_ND },
   { &overbounce_min_fall, "mdd_overbounce_min_fall", "20", CVAR_ARCHIVE_ND },
+  { &zwob_strength, "mdd_overbounce_zwob_strength", "2", CVAR_ARCHIVE_ND },
 };
 
 static qboolean held_overbounce_jump;
 static qboolean held_overbounce_zero;
+static qboolean held_zwob;
 
 static int32_t  prev_ground;
 static float    prev_vz;
@@ -64,6 +74,7 @@ void init_overbounce(void)
   init_cvars(overbounce_cvars, ARRAY_LEN(overbounce_cvars));
   register_button("mdd_overbounce_jump", &held_overbounce_jump);
   register_button("mdd_overbounce_zero", &held_overbounce_zero);
+  register_button("mdd_overbounce_zwob", &held_zwob);
 
   prev_ground  = ENTITYNUM_NONE;
   prev_vz      = 0;
@@ -140,9 +151,11 @@ so there the final approach additionally ducks (wishspeed * 0.25).
 */
 static qboolean zero_active; // we are holding movement keys for +mdd_overbounce_zero
 
+static qboolean zwob_zeroing; // +mdd_overbounce_zwob wants the same thing first
+
 static void zero_horizontal(playerState_t const* ps)
 {
-  if (!held_overbounce_zero || ps->groundEntityNum != ENTITYNUM_NONE)
+  if (!(held_overbounce_zero || zwob_zeroing) || ps->groundEntityNum != ENTITYNUM_NONE)
   {
     if (zero_active) release_move_keys();
     zero_active = qfalse;
@@ -184,6 +197,193 @@ static void zero_horizontal(playerState_t const* ps)
   set_key(K_MOVEDOWN, cpm && speed < 10.f);
 }
 
+/*
+=================
+zwob
+
++mdd_overbounce_zwob: a diagonal overbounce out of a fall with no horizontal speed.
+
+In the usercmd that converts an overbounce (PM_WalkMove) friction first zeroes a horizontal speed below 1, then
+PM_Accelerate adds accel * frametime * wishspeed along the view direction, and the clip leaves 0.001 * V of z
+(V the fall speed). Normalising and scaling that back to V launches the player at V along
+  (h, 0.001 * V),   h = accel * frametime * speed / 127 * forwardmove  (0.2016 per unit on VQ3, 0.3024 on CPM)
+so the smaller the forwardmove of that one usercmd, the steeper the launch; 0 is the vertical overbounce.
+
+Keys can't make a forwardmove that small: a key held for 1 ms of an 8 ms frame is already 8 walking. The mouse
+can: with +strafe down the engine adds -m_forward * (mouse dy * sensitivity) to forwardmove (CL_MouseMove).
+A cgame can't move the mouse through the engine, so this moves the real one (sys_mouse_move), by the same
+number of counts every frame of the fall. In the air such a forwardmove accelerates by less than half a unit
+per pmove, which the velocity snap rounds away, so the player stays at 0 until the overbounce uses it.
+=================
+*/
+static qboolean zwob_done;   // launched or landed: nothing more until the key is released
+static qboolean zwob_fell;   // seen falling while the key was held
+static qboolean zwob_mouse;  // we hold +strafe and move the mouse
+static qboolean zwob_warned; // complained about the setup already during this press
+static int32_t  zwob_counts; // mouse counts sent per frame, signed
+static int32_t  zwob_expect; // forwardmove those should give
+
+static void zwob_stop(void)
+{
+  if (zwob_mouse) set_key(K_STRAFE, qfalse);
+  zwob_mouse   = qfalse;
+  zwob_zeroing = qfalse;
+}
+
+// forwardmove CL_MouseMove makes of `counts` of mouse dy with +strafe down (same operations, in float)
+static int32_t zwob_forwardmove(int32_t counts, float sens, float scale, float m_forward)
+{
+  float my = (float)counts;
+  my *= sens;
+  my *= scale;
+  float const move = 0.f - m_forward * my;
+  if (move > 127.f) return 127;
+  if (move < -127.f) return -127;
+  return (int32_t)move;
+}
+
+static void zwob_report_cmds(char const* what, playerState_t const* ps)
+{
+  if (!overbounce_debug.integer) return;
+  char          cmds[128] = "";
+  int32_t const latest    = trap_GetCurrentCmdNumber();
+  for (int32_t i = 5; i >= 0; --i)
+  {
+    usercmd_t c;
+    if (!trap_GetUserCmd(latest - i, &c)) continue;
+    size_t const n = strlen(cmds);
+    snprintf(cmds + n, sizeof(cmds) - n, " %i/%i", c.forwardmove, c.rightmove);
+  }
+  float const h = VectorLength2(ps->velocity);
+  trap_Print(vaf(
+    "^3[zwob] %s at %i: speed %.0f (horizontal %.0f, up %.0f, %.0f deg); last usercmds forward/right:%s (wanted %i/0)\n",
+    what,
+    cg.time,
+    VectorLength(ps->velocity),
+    h,
+    ps->velocity[2],
+    RAD2DEG(atan2f(ps->velocity[2], h)),
+    cmds,
+    zwob_expect));
+}
+
+static void zwob(playerState_t const* ps, qboolean on_ground, qboolean inactive)
+{
+  if (!held_zwob || inactive)
+  {
+    zwob_stop();
+    zwob_done   = qfalse;
+    zwob_fell   = qfalse;
+    zwob_warned = qfalse;
+    return;
+  }
+  if (zwob_done)
+  {
+    zwob_stop();
+    return;
+  }
+
+  float const vz = ps->velocity[2];
+  float const h  = VectorLength2(ps->velocity);
+
+  if (!on_ground && vz < 0) zwob_fell = qtrue;
+
+  if (zwob_fell && ((!on_ground && vz > 0) || (on_ground && vz >= 0)))
+  {
+    // going up again, or down on the ground with the fall speed gone: it is over either way
+    zwob_report_cmds(h >= 1.f || vz > 0 ? "launched" : "landed without an overbounce", ps);
+    zwob_done = qtrue;
+    zwob_stop();
+    return;
+  }
+
+  if (on_ground && !zwob_fell)
+  {
+    zwob_stop(); // standing around with the key down
+    return;
+  }
+
+  if (h >= .5f)
+  {
+    // still moving sideways: get rid of that first, with the movement keys (zero_horizontal)
+    if (zwob_mouse) set_key(K_STRAFE, qfalse);
+    zwob_mouse   = qfalse;
+    zwob_zeroing = !on_ground;
+    return;
+  }
+  zwob_zeroing = qfalse;
+
+  if (!zwob_mouse)
+  {
+    int32_t want = zwob_strength.integer;
+    if (want < 1) want = 1;
+    if (want > ZWOB_MAX_STRENGTH) want = ZWOB_MAX_STRENGTH;
+
+    float const sens      = cvar_getValue("sensitivity");
+    float const m_forward = cvar_getValue("m_forward");
+    float const scale     = sensitivity_scale();
+    // forward on the mouse is a negative dy; a negative m_forward or sensitivity turns that around
+    int32_t const dir = m_forward * sens * scale < 0 ? 1 : -1;
+
+    // the fewest counts that give the forwardmove asked for, or else the closest above 0
+    zwob_counts = 0;
+    zwob_expect = 0;
+    for (int32_t n = 1; n <= 4096; ++n)
+    {
+      int32_t const f = zwob_forwardmove(dir * n, sens, scale, m_forward);
+      if (f < 1) continue;
+      if (!zwob_counts || abs(f - want) < abs(zwob_expect - want))
+      {
+        zwob_counts = dir * n;
+        zwob_expect = f;
+      }
+      if (f >= want) break;
+    }
+
+    char const* problem = NULL;
+    if (!zwob_counts)
+      problem = "no mouse movement gives a forwardmove with this sensitivity and m_forward";
+    else if (cvar_getValue("cl_mouseAccel") != 0.f)
+      problem = "cl_mouseAccel is not 0, the forwardmove will be off";
+    else if (cvar_getInteger("in_mouse") != 1)
+      problem = "in_mouse is not 1 (raw input), the mouse movement may not arrive as sent";
+    else if (zwob_expect != want)
+      problem = "this sensitivity and m_forward can't make that strength exactly";
+    if (problem && !zwob_warned)
+    {
+      zwob_warned = qtrue;
+      trap_Print(vaf("^3[zwob] %s (strength %i, getting %i)\n", problem, want, zwob_expect));
+    }
+    if (!zwob_counts)
+    {
+      zwob_done = qtrue;
+      zwob_stop();
+      return;
+    }
+    if (overbounce_debug.integer)
+      trap_Print(vaf(
+        "^3[zwob] at %i: moving the mouse %i counts a frame for forwardmove %i (sensitivity %g, m_forward %g, "
+        "zoom scale %g)\n",
+        cg.time,
+        zwob_counts,
+        zwob_expect,
+        sens,
+        m_forward,
+        scale));
+  }
+
+  release_move_keys();
+  set_key(K_STRAFE, qtrue);
+  zwob_mouse = qtrue;
+  if (!sys_mouse_move(0, zwob_counts))
+  {
+    if (!zwob_warned) trap_Print("^3[zwob] can't move the mouse on this system\n");
+    zwob_warned = qtrue;
+    zwob_done   = qtrue;
+    zwob_stop();
+  }
+}
+
 void run_overbounce(void)
 {
   update_cvars(overbounce_cvars, ARRAY_LEN(overbounce_cvars));
@@ -193,6 +393,8 @@ void run_overbounce(void)
   float const                vz        = ps->velocity[2];
 
   qboolean const inactive = cg.demoPlayback || ps->pm_type != PM_NORMAL || (ps->pm_flags & PMF_FOLLOW);
+
+  zwob(ps, on_ground, inactive);
 
   if (inactive)
   {

@@ -28,6 +28,8 @@
   "mdd_overbounce_jump",
   "mdd_overbounce_min_fall",
   "mdd_overbounce_zero",
+  "mdd_overbounce_zwob",
+  "mdd_overbounce_zwob_strength",
   "mdd_player_trajectory",
   "mdd_player_trajectory_debug",
   "mdd_player_trajectory_display_type",

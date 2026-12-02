@@ -11,8 +11,8 @@
 #define KEY_ID "1000"
 
 static char const* const key_names[K_COUNT] = {
-  "forward",  "back",   "moveleft", "moveright", "speed",  "moveup",
-  "movedown", "attack", "left",     "right",     "lookup", "lookdown",
+  "forward", "back", "moveleft", "moveright", "speed",    "moveup", "movedown",
+  "attack",  "left", "right",    "lookup",    "lookdown", "strafe",
 };
 
 // A tap must land in the very next usercmd, but a 1-cmd press is invisible in demos (player input huds never
@@ -200,6 +200,18 @@ static void report_pair(void)
     su - fu,
     key_names[pair_first],
     pair_rolled_gap));
+}
+
+static float mouse_scale = 1.f;
+
+void set_sensitivity_scale(float scale)
+{
+  mouse_scale = scale;
+}
+
+float sensitivity_scale(void)
+{
+  return mouse_scale;
 }
 
 void set_key(vkey_t k, qboolean down)
