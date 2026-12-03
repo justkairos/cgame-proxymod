@@ -23,6 +23,7 @@
 #include "cg_capture.h"
 #include "cg_clipboard.h"
 #include "cg_grep.h"
+#include "cg_history.h"
 #include "cg_input.h"
 #include "cg_local.h"
 #include "cg_mapinfo.h"
@@ -53,6 +54,7 @@ static consoleCommand_t commands[] = {
   { "mapinfo", cmd_mapinfo },
   { "clipboard", cmd_clipboard },
   { "grep", cmd_grep },
+  { "history", cmd_history },
   { "pk3search", cmd_pk3search },
   { "pk3files", cmd_pk3search },
   { "pk3folders", cmd_pk3search },

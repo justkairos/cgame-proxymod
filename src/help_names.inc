@@ -2,6 +2,7 @@
   "alias",
   "clipboard",
   "grep",
+  "history",
   "mapinfo",
   "mdd",
   "mdd_autojump",

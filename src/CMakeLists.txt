@@ -15,6 +15,7 @@ add_library(cgame_obj OBJECT
   cg_gl.c
   cg_grenade.c
   cg_grep.c
+  cg_history.c
   cg_hud.c
   cg_input.c
   cg_jump.c

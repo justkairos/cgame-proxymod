@@ -21,6 +21,7 @@
 #include "cg_main.h"
 
 #include "cg_alias.h"
+#include "cg_history.h"
 #include "cg_autojump.h"
 #include "cg_grenade.h"
 #include "cg_hud.h"
@@ -119,6 +120,7 @@ intptr_t vmMain(
     run_rjob();
     run_replay();
     input_frame_end();
+    history_frame();
     break;
 
   case CG_CROSSHAIR_PLAYER: // int32_t (*CG_CrosshairPlayer)( void )

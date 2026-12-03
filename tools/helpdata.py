@@ -1092,6 +1092,45 @@ E(name="clipboard", kind="command", group="console",
   ],
   related=["grep", "mapinfo", "mdd_search"])
 
+E(name="history", kind="command", group="console",
+  usage=["history [<count>]", "history #<n>", "history #<a>:<b>", "history <text> [<count>]", "history !<n>"],
+  summary="Shows the lines you typed into the console, far beyond the engine's own 32, across sessions.",
+  sections=[
+    ("Information",
+     "history shows the last 25 lines entered in the console, oldest first, each with its entry number and the "
+     "time it was entered. A count gives that many, 100 at most; 0 means the default 25.\n\n"
+     "#<n> shows entry <n>. #<a>:<b> shows a range; either end may be left out (#500: is everything from 500 on, "
+     "#:500 everything up to it) and a negative number counts from the end (#-1 is the newest entry, #-10: the last "
+     "ten). A range prints 100 lines at a time and says how many are left.\n\n"
+     "Anything that is not a number is searched for: history snap shows the last 25 entries containing snap, "
+     "history snap 60 the last 60. Case does not matter, * and ? are wildcards. To search for a number put a "
+     "wildcard on it: history *125*.\n\n"
+     "!<n> runs entry <n> again. Only commands are run: a chat line is not sent again, and neither is an entry that "
+     "itself runs an entry."),
+    ("Where it comes from",
+     "The engine remembers only the last 32 lines and a cgame can't ask it for them, but it writes them to the file "
+     "q3history in the mod folder each time a line is entered. That file is read twice a second and what is new in "
+     "it is added to a list of 2000 entries kept in mdd_history.txt, which is read back when the game starts. Entry "
+     "numbers are never reused, so a number you noted still means the same line later.\n\n"
+     "Lines entered while no map is loaded are picked up when one is, as long as no more than 32 were entered in "
+     "between; they have no time. A line entered twice in a row is one entry, as it is for the engine."),
+    ("Notes",
+     "Lines that contain the word password are not recorded.\n\n"
+     "The output is ordinary console text: clipboard history 50 copies it, grep \"history 100\" r'bind' filters it."),
+  ],
+  examples=[
+    ("history", "The last 25 lines."),
+    ("history 60", "The last 60."),
+    ("history #412", "Entry 412."),
+    ("history #400:420", "Entries 400 to 420."),
+    ("history #-5:", "The last five, by range."),
+    ("history mdd_snap", "The last 25 entries that mention mdd_snap."),
+    ("history \"bind *shift*\" 10", "The last 10 binds of a shift key."),
+    ("history !412", "Run entry 412 again."),
+    ("clipboard history 40", "Copy the last 40 lines to the clipboard."),
+  ],
+  related=["clipboard", "grep", "mdd_search", "alias"])
+
 E(name="grep", kind="command", group="console",
   usage=["grep \"<command>\" r'<regex>'", "grep \"<command>\" r'<regex>' <file>"],
   summary="Runs a command and prints what a regular expression finds in its output.",

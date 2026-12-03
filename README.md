@@ -60,6 +60,8 @@ In-game help for all of it: the `help/` folder holds one `system/help/<name>.txt
 
 `grep "<command>" r'<regex>' [file]` runs a command and prints what the regex finds in its output. `clipboard` copies the console (or `clipboard 10` the last 10 lines, `clipboard <cvar>` a value, `clipboard <command>` a command's output) to the Windows clipboard. `mapinfo [map]` prints what a map contains; `pk3search` / `pk3files` / `pk3folders <pattern>` find files and folders across every pk3. See `help/mapinfo.txt` and `help/pk3search.txt`.
 
+`history [<count>]` / `history #<n>` / `history #<a>:<b>` / `history <text> [<count>]` / `history !<n>` — the lines typed into the console: the last 25 (100 at most), one entry by number, a range, the last entries containing a text (`*` and `?` are wildcards), or run one again. The engine keeps 32 lines and writes them to `q3history`; that file is read twice a second and what is new goes into a list of 2000 entries kept in `mdd_history.txt`, so numbers stay valid across sessions. Lines containing `password` are not recorded.
+
 ### Grenade tools
 These cvars act on **your own** grenades and only need the proxymod (no engine changes). They work by pressing the engine's own virtual buttons (`+forward`, `+moveup`, `+attack`, `+left`, ...) from the cgame, so your physical keys keep working and nothing touches the mouse.
   * `mdd_grenade_chase 1` — after you fire a grenade, run/walk to the spot where it will explode using movement keys only (within ~2 units horizontally, walking when close).
