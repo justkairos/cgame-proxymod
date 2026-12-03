@@ -392,6 +392,61 @@ typedef struct
 static button_t buttons[MAX_BUTTONS];
 static int32_t  num_buttons;
 
+#define PREDICT_HISTORY 12
+
+void input_predict_pmoves(int32_t* pmoves, int32_t count)
+{
+  for (int32_t j = 0; j < count; ++j) pmoves[j] = 1;
+  if (!cvar_getInteger("pmove_fixed")) return;
+  int32_t msec = cvar_getInteger("pmove_msec");
+  if (msec < 8) msec = 8;
+  if (msec > 33) msec = 33;
+
+  // the steps between the last usercmds
+  int32_t       d[PREDICT_HISTORY];
+  int32_t const latest = trap_GetCurrentCmdNumber();
+  usercmd_t     last;
+  if (!trap_GetUserCmd(latest, &last)) return;
+  for (int32_t i = 0; i < PREDICT_HISTORY; ++i)
+  {
+    usercmd_t a, b;
+    if (!trap_GetUserCmd(latest - PREDICT_HISTORY + i, &a) || !trap_GetUserCmd(latest - PREDICT_HISTORY + i + 1, &b))
+      return;
+    d[i] = b.serverTime - a.serverTime;
+  }
+  // they repeat with a short period; a hitch or two in the history does not hide that
+  int32_t period = 0;
+  for (int32_t p = 1; p <= 4 && !period; ++p)
+  {
+    int32_t same = 0;
+    for (int32_t i = p; i < PREDICT_HISTORY; ++i) same += d[i] == d[i - p];
+    if (same >= PREDICT_HISTORY - p - 2) period = p;
+  }
+
+  // step i of the history leads to usercmd latest - PREDICT_HISTORY + i + 1, so the step into the usercmd made
+  // from this frame's input (stamped cg.time) is number PREDICT_HISTORY, and it is known
+  int32_t time = cg.time;
+  int32_t done = (last.serverTime + msec - 1) / msec; // grid slots the server has run
+  for (int32_t j = 0; j < count; ++j)
+  {
+    if (j > 0)
+    {
+      int32_t step = msec;
+      if (period)
+      {
+        // the latest step seen at this place in the cycle
+        int32_t i = PREDICT_HISTORY - 1;
+        while ((PREDICT_HISTORY + j - i) % period != 0) --i;
+        step = d[i];
+      }
+      time += step;
+    }
+    int32_t const slot = (time + msec - 1) / msec;
+    pmoves[j]          = slot > done ? slot - done : 0;
+    if (slot > done) done = slot;
+  }
+}
+
 void register_button(char const* name, qboolean* held)
 {
   if (num_buttons >= MAX_BUTTONS) return;

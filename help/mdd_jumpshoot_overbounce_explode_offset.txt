@@ -1,0 +1,45 @@
+=============================================
+CVAR: mdd_jumpshoot_overbounce_explode_offset
+=============================================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+--------------------------------------------------
+mdd_jumpshoot_overbounce_explode_offset <usercmds>
+--------------------------------------------------
+
+--------------
+1. Information
+--------------
+Calibration: shifts which usercmd the blast is assumed to follow for far-landing missiles.
+
++mdd_jumpshoot_overbounce: shifts which of your usercmds the blast is assumed to follow when the missile lands beyond its first step. Default 0. Only for calibration: leave it alone unless the debug output shows "blast seen after cmd N (planned M)" consistently one off in the same direction.
+
+Default: "0"   Added: 2026-11-10
+
+--------
+2. Notes
+--------
+Part of +mdd_jumpshoot_overbounce; see that entry for the whole feature.
+
+-----------------
+3. Usage examples
+-----------------
+mdd_jumpshoot_overbounce_explode_offset 0
+    Default.
+
+mdd_jumpshoot_overbounce_explode_offset 1
+    Debug shows the blast always one usercmd later than planned.
+
+mdd_jumpshoot_overbounce_explode_offset -1
+    Debug shows it always one usercmd earlier.
+
+-----------
+4. See also
+-----------
++mdd_jumpshoot_overbounce, mdd_jumpshoot_overbounce_debug
+mdd_help mdd for the overview.
+

@@ -52,6 +52,6 @@ mdd_overbounce_debug 1
 -----------
 5. See also
 -----------
-+mdd_overbounce_zero, mdd_overbounce_min_fall, mdd_overbounce_debug, +mdd_autojump, +mdd_rocketjump_overbounce
++mdd_overbounce_shoot, +mdd_overbounce_jumpshoot, +mdd_overbounce_zero, mdd_overbounce_min_fall, mdd_overbounce_debug, +mdd_autojump, +mdd_jumpshoot_overbounce
 mdd_help mdd for the overview.
 

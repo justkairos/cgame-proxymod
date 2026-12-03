@@ -1,0 +1,79 @@
+=================================
+BUTTON: +mdd_jumpshoot_overbounce
+=================================
+
+1. Information
+2. How it chooses
+3. Moving
+4. Debug
+5. Limits
+6. Usage examples
+7. See also
+
+------------------------------------
+bind <key> +mdd_jumpshoot_overbounce
+------------------------------------
+
+--------------
+1. Information
+--------------
+One jump + shot that lands as an overbounce on the floor under your crosshair.
+
+One jump + shot per key press, with the rocket launcher, the plasma gun or the BFG. Point the crosshair at the floor you want to overbounce on - the one you stand on or one at another height, such as the floor below a ledge - and press the key while on the ground with the weapon ready.
+
+Where you look only says which floor is meant. The aim of the shot is worked out: the view is turned there, the jump and the shot go out through the usual randomized input layer, and the view is turned back to where you had it. If the crosshair is not on a flat floor (a wall, a slope, the sky) the floor you stand on is taken.
+
+Added: 2026-11-10
+
+-----------------
+2. How it chooses
+-----------------
+First the aim. For the floor you stand on that is as straight down as the engine lets a view look (87.89 degrees), the highest jump there is. For a floor at another height a scan over the pitch finds the shot that lands on it hardest: first with your yaw left alone, which is enough when you are already moving toward it, then looking away from it so that the blast pushes you toward it.
+
+Then the overbounce. Only about one landing in twenty ends inside the 0.25 unit ground trace, so around that aim it tries every jump-to-shot delay, the pitch up to mdd_jumpshoot_overbounce_nudge degrees either way and, when you stand still, the yaw as well, in steps that move the blast by about a unit. It works outward and takes the hardest landing in the first ring that holds an overbounce on the floor meant. If you are moving, only the pitch is varied: a changing yaw would change where your movement keys take you.
+
+Every candidate is simulated against the real map the way the server runs it: jump, muzzle point, 50 ms prestep, the missile's speed, its impact, splash damage and radius of the weapon held (rocket and BFG 100 / 120, plasma 15 / 20), knockback in whole points, velocity snapped every pmove, free fall until the landing. If nothing overbounces, the best plain jump at the aim is done; a line says so only with the debug cvar on.
+
+---------
+3. Moving
+---------
+You don't have to stand still: the jump can only go out a few frames after the key press, so the plan is made for where you will be by then (sliding to a stop or running on flat ground is carried forward pmove by pmove) and checked against where you really are in the frame the jump is sent. If that check fails it searches again, up to three times. While the view is turned your movement keys act along the turned view.
+
+--------
+4. Debug
+--------
+With mdd_jumpshoot_overbounce_debug 1 every use prints the aim, the chosen candidate and the checks against the server: how many pmoves after the jump the shot went out, which usercmd the blast followed, the blast point and knockback, the velocity after the blast (MATCH / MISMATCH) and the landing, ending in one RESULT line. The same plus full detail is appended to jsob.log in the mod folder.
+
+---------
+5. Limits
+---------
+VQ3 physics, com_maxfps 125, pmove_fixed 1 / pmove_msec 8 (or g_synchronousClients 1). The jump is held back a frame or two until the shot can go out with a usercmd that ends exactly on the planned slot.
+
+The blast timing is certain when the missile lands within its 50 ms prestep of the muzzle: 45 units for a rocket (pitch about 60 and steeper), 100 for plasma and the BFG. Those candidates are preferred; shallower rocket shots are marked "timing depends on the frame phase" and can miss more often.
+
+The plasma gun pushes with at most 75 ups, so it reaches a floor at another height only if you are already moving there. Floors have to be flat. Don't move the mouse between the key press and the shot. Only normal overbounces are targeted, not sticky ones. Movers are not simulated. Online the server timing can shift by a usercmd, which misses.
+
+-----------------
+6. Usage examples
+-----------------
+bind mouse4 +mdd_jumpshoot_overbounce
+    Stand on a floor with the rocket launcher, tap mouse4: the highest jump that lands as an overbounce.
+
+bind mouse4 +mdd_jumpshoot_overbounce
+    At a ledge, look down at the floor below and tap mouse4: you are pushed off and overbounce down there.
+
+mdd_jumpshoot_overbounce_nudge 5
+    Stay closer to the ideal aim, at the price of finding an overbounce less often.
+
+bind mouse4 "+mdd_jumpshoot_overbounce"; bind space +mdd_overbounce_jump
+    Land the overbounce, then hold space to jump out of it on the first possible usercmd.
+
+mdd_jumpshoot_overbounce_debug 1
+    See the RESULT line and write jsob.log.
+
+-----------
+7. See also
+-----------
+mdd_jumpshoot_overbounce_nudge, mdd_jumpshoot_overbounce_delay_max, mdd_jumpshoot_overbounce_explode_offset, mdd_jumpshoot_overbounce_debug, +mdd_overbounce_jump, +mdd_overbounce_jumpshoot
+mdd_help mdd for the overview.
+

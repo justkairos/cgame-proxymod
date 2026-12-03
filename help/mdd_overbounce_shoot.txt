@@ -1,0 +1,46 @@
+=============================
+BUTTON: +mdd_overbounce_shoot
+=============================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+--------------------------------
+bind <key> +mdd_overbounce_shoot
+--------------------------------
+
+--------------
+1. Information
+--------------
+Fires your weapon the moment an overbounce landing has given you its speed, without jumping.
+
+While held: if you land with an overbounce, fires the weapon you hold as soon as the fall speed has been converted, on the same detection +mdd_overbounce_jump uses. No jump. If the weapon is still reloading the shot waits for it, up to 300 ms; beyond that there is none.
+
+Held together with +mdd_overbounce_jump it behaves like +mdd_overbounce_jumpshoot.
+
+Added: 2026-12-03
+
+--------
+2. Notes
+--------
+This is a hold button like +forward or +attack: bind it to a key and it is active while the key is held. Several can share one key, e.g. bind shift "+mdd_grenade_chase;+mdd_grenade_aim".
+
+Everything the proxymod does goes through the engine's own buttons (+forward, +moveup, +attack, +left, ...), so the server sees ordinary input and your physical keys keep working. Automated jump and attack presses are held a random mdd_input_stagger_min..max ms, a jump + attack pair is never sent in the same usercmd, and no timing pattern repeats within 256 pairs.
+
+-----------------
+3. Usage examples
+-----------------
+bind mouse5 +mdd_overbounce_shoot
+    Hold mouse5 into an overbounce landing: the shot goes off with it.
+
+mdd_overbounce_debug 1
+    See when the shot was sent, or why not.
+
+-----------
+4. See also
+-----------
++mdd_overbounce_jumpshoot, +mdd_overbounce_jump, mdd_overbounce_min_fall, mdd_overbounce_debug
+mdd_help mdd for the overview.
+

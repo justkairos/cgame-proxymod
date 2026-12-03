@@ -16,9 +16,11 @@ bind <key> +mdd_overbounce_zero
 --------------
 Brings your horizontal velocity to exactly 0 in the air, for a vertical overbounce.
 
-While held in the air: uses the movement keys to bring your horizontal velocity to EXACTLY 0 so the landing is a vertical overbounce. A vertical overbounce needs horizontal speed below 1 at the overbounce frame. Velocities are snapped to integers, so the last step is done walking (1.29 ups per frame: 1 -> 0) instead of running (2.56: 1 -> -2 -> 1 forever). On CPM it also ducks for the last few units.
+While held in the air: uses the movement keys to bring your horizontal velocity to EXACTLY 0 so the landing is a vertical overbounce. A vertical overbounce needs horizontal speed below 1 at the overbounce frame.
 
-Works best on VQ3. On CPM the side-strafe air acceleration can't settle near zero, so it only uses forward / back close in and may leave a sideways unit if you aren't looking roughly along your velocity.
+How fast that goes is the engine's doing. On VQ3 the air acceleration is 2.56 ups per pmove whatever you press, so losing 400 ups takes at least 156 pmoves, 1.25 seconds; the keys chosen get within about a tenth of that. On CPM a strafe key alone brakes at 16.8 ups per pmove and back / forward at 6.4.
+
+mdd_overbounce_zero_fast picks how the keys are chosen.
 
 Added: 2026-10-20
 
@@ -36,11 +38,11 @@ bind mouse5 +mdd_overbounce_zero
     Fall from an overbounce height holding mouse5 to bounce straight back up.
 
 bind mouse5 "+mdd_overbounce_zero"
-    After a straight-down +mdd_rocketjump_overbounce, hold it during the fall to keep the bounce vertical.
+    After a straight-down +mdd_jumpshoot_overbounce, hold it during the fall to keep the bounce vertical.
 
 -----------
 4. See also
 -----------
-+mdd_overbounce_jump, +mdd_overbounce_zwob, mdd_overbounce_debug
+mdd_overbounce_zero_fast, +mdd_overbounce_jump, +mdd_overbounce_zwob, mdd_overbounce_debug
 mdd_help mdd for the overview.
 

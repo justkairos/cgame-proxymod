@@ -1,0 +1,45 @@
+====================================
+CVAR: mdd_jumpshoot_overbounce_nudge
+====================================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+----------------------------------------
+mdd_jumpshoot_overbounce_nudge <degrees>
+----------------------------------------
+
+--------------
+1. Information
+--------------
+How far from the ideal aim the search for an overbounce may go.
+
++mdd_jumpshoot_overbounce: how many degrees of pitch around the aim it works out are searched for an overbounce. Default 15. The search goes outward and stops at the first ring with an overbounce, so a large value costs nothing when one is found close by; it only allows a softer landing when there is none. Straight down the blast stays under your feet for about 15 degrees and every ring there differs only a little, which is why the default is that wide. 0 = the aim exactly, only the jump-to-shot delay is varied (an overbounce is then found about a third of the time).
+
+Default: "15"   Added: 2026-11-10
+
+--------
+2. Notes
+--------
+Part of +mdd_jumpshoot_overbounce; see that entry for the whole feature.
+
+-----------------
+3. Usage examples
+-----------------
+mdd_jumpshoot_overbounce_nudge 15
+    Default.
+
+mdd_jumpshoot_overbounce_nudge 5
+    Closer to the ideal jump, fewer overbounces.
+
+mdd_jumpshoot_overbounce_nudge 0
+    The aim exactly.
+
+-----------
+4. See also
+-----------
++mdd_jumpshoot_overbounce, mdd_jumpshoot_overbounce_delay_max
+mdd_help mdd for the overview.
+

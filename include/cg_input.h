@@ -91,6 +91,12 @@ void input_frame_end(void);
 int32_t input_dt(void);
 int32_t input_frametime(void);
 
+// How many pmoves each of the next `count` usercmds will run, the one made from this frame's input first. With
+// pmove_fixed the server rounds a usercmd's time up to the pmove_msec grid and runs one pmove per grid slot it
+// newly covers: none if the slot is already done, two if one is skipped - at 125 fps the usercmd times step
+// 9, 9, 6 ms and every third usercmd is dropped. Without pmove_fixed, or with no pattern to go by, 1 each.
+void input_predict_pmoves(int32_t* pmoves, int32_t count);
+
 // +name / -name hold buttons (e.g. "+mdd_grenade_aim"): name is the part after the sign.
 // *held is set while the button is down. Also registers both commands for tab completion.
 void     register_button(char const* name, qboolean* held);

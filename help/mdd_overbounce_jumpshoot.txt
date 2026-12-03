@@ -1,0 +1,46 @@
+=================================
+BUTTON: +mdd_overbounce_jumpshoot
+=================================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+------------------------------------
+bind <key> +mdd_overbounce_jumpshoot
+------------------------------------
+
+--------------
+1. Information
+--------------
+Jumps with an overbounce and fires right after the jump: a jump-shot out of the overbounce.
+
+While held: if you land with an overbounce, jumps on the first usercmd that keeps its speed, exactly as +mdd_overbounce_jump does, and fires the weapon you hold as soon as that jump has been seen. Works with whatever you hold: rocket, grenade, plasma.
+
+The shot is never in the usercmd of the jump: it follows the jump by a usercmd or two, and the releases are staggered by the input layer like every other automated jump + shot. If the overbounce leaves you hopping, the jump waits for the landing and the shot waits for the jump. A weapon that is still reloading delays the shot by up to 300 ms.
+
+Added: 2026-12-03
+
+--------
+2. Notes
+--------
+This is a hold button like +forward or +attack: bind it to a key and it is active while the key is held. Several can share one key, e.g. bind shift "+mdd_grenade_chase;+mdd_grenade_aim".
+
+Everything the proxymod does goes through the engine's own buttons (+forward, +moveup, +attack, +left, ...), so the server sees ordinary input and your physical keys keep working. Automated jump and attack presses are held a random mdd_input_stagger_min..max ms, a jump + attack pair is never sent in the same usercmd, and no timing pattern repeats within 256 pairs.
+
+-----------------
+3. Usage examples
+-----------------
+bind mouse5 +mdd_overbounce_jumpshoot
+    Hold mouse5 into an overbounce landing with the rocket launcher, looking at the floor.
+
+bind mouse4 +mdd_jumpshoot_overbounce; bind mouse5 +mdd_overbounce_jumpshoot
+    Tap mouse4 for a jump that lands as an overbounce, hold mouse5 to jump-shot out of it.
+
+-----------
+4. See also
+-----------
++mdd_overbounce_shoot, +mdd_overbounce_jump, +mdd_jumpshoot, +mdd_jumpshoot_overbounce, mdd_overbounce_debug
+mdd_help mdd for the overview.
+

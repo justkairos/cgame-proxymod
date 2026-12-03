@@ -16,7 +16,7 @@
 GROUPS = [
   ("grenade", "Grenade tools"),
   ("rocket", "Jump and rocket tools"),
-  ("rjob", "Rocket jump overbounce"),
+  ("rjob", "Jump-shot overbounce"),
   ("overbounce", "Overbounce and jumping"),
   ("replay", "Input replay"),
   ("input", "Input timing"),
@@ -54,7 +54,7 @@ REPLAY_NOTE = (
   "already sent before the proxymod can see the teleport, so those are your own input."
 )
 
-RJOB_NOTE = "Part of +mdd_rocketjump_overbounce; see that entry for the whole feature."
+RJOB_NOTE = "Part of +mdd_jumpshoot_overbounce; see that entry for the whole feature."
 TRAJ_NOTE = (
   "Part of the predicted player trajectory by akuzmichov (merged from github.com/akuzmichov/cgame-proxymod, branch "
   "player_trajectory). The full reference is docs/mdd_player_trajectory.md in the repository."
@@ -272,7 +272,7 @@ E(name="mdd_jumpshoot", kind="button", group="rocket",
     ("mdd_jumpshoot_pad_delay -8", "Falling onto a jump pad: have the rocket land one usercmd before you touch it."),
     ("mdd_jumpshoot_debug 1", "Check the randomized key timing of every jump-shot."),
   ],
-  related=["mdd_jumpshoot_pad_delay", "mdd_jumpshoot_debug", "mdd_input_stagger_min", "mdd_rocketjump_overbounce"])
+  related=["mdd_jumpshoot_pad_delay", "mdd_jumpshoot_debug", "mdd_input_stagger_min", "mdd_jumpshoot_overbounce"])
 
 E(name="mdd_jumpshoot_pad_delay", kind="cvar", group="rocket", default="8",
   usage=["mdd_jumpshoot_pad_delay <ms>"],
@@ -379,106 +379,118 @@ E(name="mdd_rocket_debug", kind="cvar", group="rocket", default="0",
   related=["mdd_jumpshoot", "mdd_rocketsync", "mdd_rocketstack", "mdd_jumpshoot_pad_delay"])
 
 # --------------------------------------------------------------------------------------------- rjob
-E(name="mdd_rocketjump_overbounce", kind="button", group="rjob",
-  usage=["bind <key> +mdd_rocketjump_overbounce"],
-  summary="One rocket jump at your current view, chosen so that you land on an overbounce.",
+E(name="mdd_jumpshoot_overbounce", kind="button", group="rjob",
+  usage=["bind <key> +mdd_jumpshoot_overbounce"],
+  summary="One jump + shot that lands as an overbounce on the floor under your crosshair.",
   sections=[
     ("Information",
-     "One rocket jump per key press, aimed where you are looking, chosen so that you land on an overbounce. Be on the "
-     "ground with the rocket launcher ready and press the key. Jump and shot go through the usual randomized input "
-     "layer.\n\n"
+     "One jump + shot per key press, with the rocket launcher, the plasma gun or the BFG. Point the crosshair at the "
+     "floor you want to overbounce on - the one you stand on or one at another height, such as the floor below a "
+     "ledge - and press the key while on the ground with the weapon ready.\n\n"
+     "Where you look only says which floor is meant. The aim of the shot is worked out: the view is turned there, "
+     "the jump and the shot go out through the usual randomized input layer, and the view is turned back to where "
+     "you had it. If the crosshair is not on a flat floor (a wall, a slope, the sky) the floor you stand on is "
+     "taken."),
+    ("How it chooses",
+     "First the aim. For the floor you stand on that is as straight down as the engine lets a view look (87.89 "
+     "degrees), the highest jump there is. For a floor at another height a scan over the pitch finds the shot that "
+     "lands on it hardest: first with your yaw left alone, which is enough when you are already moving toward it, "
+     "then looking away from it so that the blast pushes you toward it.\n\n"
+     "Then the overbounce. Only about one landing in twenty ends inside the 0.25 unit ground trace, so around that "
+     "aim it tries every jump-to-shot delay, the pitch up to mdd_jumpshoot_overbounce_nudge degrees either way and, "
+     "when you stand still, the yaw as well, in steps that move the blast by about a unit. It works outward and "
+     "takes the hardest landing in the first ring that holds an overbounce on the floor meant. If you are moving, "
+     "only the pitch is varied: a changing yaw would change where your movement keys take you.\n\n"
+     "Every candidate is simulated against the real map the way the server runs it: jump, muzzle point, 50 ms "
+     "prestep, the missile's speed, its impact, splash damage and radius of the weapon held (rocket and BFG 100 / "
+     "120, plasma 15 / 20), knockback in whole points, velocity snapped every pmove, free fall until the landing. "
+     "If nothing overbounces, the best plain jump at the aim is done; a line says so only with the debug cvar on."),
+    ("Moving",
      "You don't have to stand still: the jump can only go out a few frames after the key press, so the plan is made "
      "for where you will be by then (sliding to a stop or running on flat ground is carried forward pmove by pmove) "
-     "and checked against where you really are in the frame the jump is sent. If that check fails it plans again, up "
-     "to three times."),
-    ("How it chooses",
-     "At a fixed view the only free choice is how many pmove slots lie between the jump and the shot. Each one gives "
-     "one knockback and therefore one landing, and only about one landing in twenty ends inside the 0.25 unit ground "
-     "trace, so on its own an overbounce exists about a third of the time. The pitch may therefore also be nudged by "
-     "up to mdd_rocketjump_overbounce_nudge degrees right before the shot; it is turned back afterwards.\n\n"
-     "Every candidate is simulated against the real map the way the server runs it: jump, muzzle point, 50 ms "
-     "prestep, rocket impact, splash knockback (whole points only), velocity snapped every pmove, free fall until the "
-     "landing. Of all candidates that overbounce, the highest one is used, typically 10-15 units below the best plain "
-     "rocket jump. If none overbounces, the best plain rocket jump at your exact view is done and a line says so.\n\n"
-     "Aiming straight down (the engine stops the view at 87.89 degrees) is the hardest case: the view can only be "
-     "tilted one way and the blast stays under your feet where the knockback barely changes. Use "
-     "mdd_rocketjump_overbounce_nudge 4 there."),
+     "and checked against where you really are in the frame the jump is sent. If that check fails it searches "
+     "again, up to three times. While the view is turned your movement keys act along the turned view."),
     ("Debug",
-     "With mdd_rocketjump_overbounce_debug 1 every use prints the chosen candidate and checks it against the server: "
-     "how many pmoves after the jump the shot went out, which usercmd the blast followed, the blast point and "
-     "knockback, the velocity after the blast (MATCH / MISMATCH) and the landing, ending in one RESULT line. The same "
-     "plus full detail is appended to rjob.log in the mod folder."),
+     "With mdd_jumpshoot_overbounce_debug 1 every use prints the aim, the chosen candidate and the checks against "
+     "the server: how many pmoves after the jump the shot went out, which usercmd the blast followed, the blast "
+     "point and knockback, the velocity after the blast (MATCH / MISMATCH) and the landing, ending in one RESULT "
+     "line. The same plus full detail is appended to jsob.log in the mod folder."),
     ("Limits",
      "VQ3 physics, com_maxfps 125, pmove_fixed 1 / pmove_msec 8 (or g_synchronousClients 1). The jump is held back a "
      "frame or two until the shot can go out with a usercmd that ends exactly on the planned slot.\n\n"
-     "The blast timing is certain when the rocket lands within 45 units of the muzzle (roughly pitch 65 and steeper "
-     "with a short delay); those candidates are preferred. Shallower shots are marked \"timing depends on the frame "
-     "phase\" and can miss more often.\n\n"
-     "Don't move the mouse between the key press and the shot, and don't steer onto ground of a different height "
-     "during the flight. Only normal overbounces are targeted, not sticky ones. Movers are not simulated. Online the "
-     "server timing can shift by a usercmd, which misses."),
+     "The blast timing is certain when the missile lands within its 50 ms prestep of the muzzle: 45 units for a "
+     "rocket (pitch about 60 and steeper), 100 for plasma and the BFG. Those candidates are preferred; shallower "
+     "rocket shots are marked \"timing depends on the frame phase\" and can miss more often.\n\n"
+     "The plasma gun pushes with at most 75 ups, so it reaches a floor at another height only if you are already "
+     "moving there. Floors have to be flat. Don't move the mouse between the key press and the shot. Only normal "
+     "overbounces are targeted, not sticky ones. Movers are not simulated. Online the server timing can shift by a "
+     "usercmd, which misses."),
   ],
   examples=[
-    ("bind mouse4 +mdd_rocketjump_overbounce", "Look at the floor in front of you with the rocket launcher, tap mouse4."),
-    ("mdd_rocketjump_overbounce_nudge 4", "Aiming straight down: allow a bigger view correction."),
-    ("mdd_rocketjump_overbounce_nudge 0", "Never touch the view: only the jump-to-shot delay is varied."),
-    ("bind mouse4 \"+mdd_rocketjump_overbounce\"; bind space +mdd_overbounce_jump",
+    ("bind mouse4 +mdd_jumpshoot_overbounce", "Stand on a floor with the rocket launcher, tap mouse4: the highest jump that lands as an overbounce."),
+    ("bind mouse4 +mdd_jumpshoot_overbounce", "At a ledge, look down at the floor below and tap mouse4: you are pushed off and overbounce down there."),
+    ("mdd_jumpshoot_overbounce_nudge 5", "Stay closer to the ideal aim, at the price of finding an overbounce less often."),
+    ("bind mouse4 \"+mdd_jumpshoot_overbounce\"; bind space +mdd_overbounce_jump",
      "Land the overbounce, then hold space to jump out of it on the first possible usercmd."),
-    ("mdd_rocketjump_overbounce_debug 1", "See the RESULT line and write rjob.log."),
+    ("mdd_jumpshoot_overbounce_debug 1", "See the RESULT line and write jsob.log."),
   ],
-  related=["mdd_rocketjump_overbounce_nudge", "mdd_rocketjump_overbounce_delay_max",
-           "mdd_rocketjump_overbounce_explode_offset", "mdd_rocketjump_overbounce_debug", "mdd_overbounce_jump"])
+  related=["mdd_jumpshoot_overbounce_nudge", "mdd_jumpshoot_overbounce_delay_max",
+           "mdd_jumpshoot_overbounce_explode_offset", "mdd_jumpshoot_overbounce_debug", "mdd_overbounce_jump",
+           "mdd_overbounce_jumpshoot"])
 
-E(name="mdd_rocketjump_overbounce_nudge", kind="cvar", group="rjob", default="2",
-  usage=["mdd_rocketjump_overbounce_nudge <degrees>"],
-  summary="Largest pitch change allowed right before the shot.",
+E(name="mdd_jumpshoot_overbounce_nudge", kind="cvar", group="rjob", default="15",
+  usage=["mdd_jumpshoot_overbounce_nudge <degrees>"],
+  summary="How far from the ideal aim the search for an overbounce may go.",
   sections=[("Information",
-             "+mdd_rocketjump_overbounce: the largest pitch change it may make right before the shot to reach an "
-             "overbounce; the view is turned back afterwards. Default 2. 0 = never touch the view (an overbounce is "
-             "then reachable only about a third of the time). Aiming straight down needs more: 4 is a good value "
-             "there."),
+             "+mdd_jumpshoot_overbounce: how many degrees of pitch around the aim it works out are searched for an "
+             "overbounce. Default 15. The search goes outward and stops at the first ring with an overbounce, so a "
+             "large value costs nothing when one is found close by; it only allows a softer landing when there is "
+             "none. Straight down the blast stays under your feet for about 15 degrees and every ring there "
+             "differs only a little, which is why the default is that wide. 0 = the aim exactly, only the "
+             "jump-to-shot delay is varied (an overbounce is then found about a third of the time)."),
             ("Notes", RJOB_NOTE)],
-  examples=[("mdd_rocketjump_overbounce_nudge 2", "Default: an overbounce is found on most presses at normal angles."),
-            ("mdd_rocketjump_overbounce_nudge 4", "For straight-down rocket jumps."),
-            ("mdd_rocketjump_overbounce_nudge 0", "Exact view only.")],
-  related=["mdd_rocketjump_overbounce", "mdd_rocketjump_overbounce_delay_max"])
+  examples=[("mdd_jumpshoot_overbounce_nudge 15", "Default."),
+            ("mdd_jumpshoot_overbounce_nudge 5", "Closer to the ideal jump, fewer overbounces."),
+            ("mdd_jumpshoot_overbounce_nudge 0", "The aim exactly.")],
+  related=["mdd_jumpshoot_overbounce", "mdd_jumpshoot_overbounce_delay_max"])
 
-E(name="mdd_rocketjump_overbounce_delay_max", kind="cvar", group="rjob", default="6",
-  usage=["mdd_rocketjump_overbounce_delay_max <1..12>"],
+E(name="mdd_jumpshoot_overbounce_delay_max", kind="cvar", group="rjob", default="6",
+  usage=["mdd_jumpshoot_overbounce_delay_max <1..12>"],
   summary="Longest jump-to-shot delay tried, in pmove slots.",
   sections=[("Information",
-             "+mdd_rocketjump_overbounce: the longest jump-to-shot delay tried, in pmove slots (8 ms each). Default 6. "
+             "+mdd_jumpshoot_overbounce: the longest jump-to-shot delay tried, in pmove slots (8 ms each). Default 6. "
              "Longer delays give more candidates but lower jumps."),
             ("Notes", RJOB_NOTE)],
-  examples=[("mdd_rocketjump_overbounce_delay_max 6", "Default."),
-            ("mdd_rocketjump_overbounce_delay_max 12", "More candidates when nothing is reachable, at the cost of height.")],
-  related=["mdd_rocketjump_overbounce", "mdd_rocketjump_overbounce_nudge"])
+  examples=[("mdd_jumpshoot_overbounce_delay_max 6", "Default."),
+            ("mdd_jumpshoot_overbounce_delay_max 12", "More candidates when nothing is reachable, at the cost of height.")],
+  related=["mdd_jumpshoot_overbounce", "mdd_jumpshoot_overbounce_nudge"])
 
-E(name="mdd_rocketjump_overbounce_explode_offset", kind="cvar", group="rjob", default="0",
-  usage=["mdd_rocketjump_overbounce_explode_offset <usercmds>"],
-  summary="Calibration: shifts which usercmd the blast is assumed to follow for far-landing rockets.",
+E(name="mdd_jumpshoot_overbounce_explode_offset", kind="cvar", group="rjob", default="0",
+  usage=["mdd_jumpshoot_overbounce_explode_offset <usercmds>"],
+  summary="Calibration: shifts which usercmd the blast is assumed to follow for far-landing missiles.",
   sections=[("Information",
-             "+mdd_rocketjump_overbounce: shifts which of your usercmds the blast is assumed to follow when the rocket "
+             "+mdd_jumpshoot_overbounce: shifts which of your usercmds the blast is assumed to follow when the missile "
              "lands beyond its first step. Default 0. Only for calibration: leave it alone unless the debug output "
              "shows \"blast seen after cmd N (planned M)\" consistently one off in the same direction."),
             ("Notes", RJOB_NOTE)],
-  examples=[("mdd_rocketjump_overbounce_explode_offset 0", "Default."),
-            ("mdd_rocketjump_overbounce_explode_offset 1", "Debug shows the blast always one usercmd later than planned."),
-            ("mdd_rocketjump_overbounce_explode_offset -1", "Debug shows it always one usercmd earlier.")],
-  related=["mdd_rocketjump_overbounce", "mdd_rocketjump_overbounce_debug"])
+  examples=[("mdd_jumpshoot_overbounce_explode_offset 0", "Default."),
+            ("mdd_jumpshoot_overbounce_explode_offset 1", "Debug shows the blast always one usercmd later than planned."),
+            ("mdd_jumpshoot_overbounce_explode_offset -1", "Debug shows it always one usercmd earlier.")],
+  related=["mdd_jumpshoot_overbounce", "mdd_jumpshoot_overbounce_debug"])
 
-E(name="mdd_rocketjump_overbounce_debug", kind="cvar", group="rjob", default="0",
-  usage=["mdd_rocketjump_overbounce_debug <0|1>"],
-  summary="Console checks, RESULT line and rjob.log for every use.",
+E(name="mdd_jumpshoot_overbounce_debug", kind="cvar", group="rjob", default="0",
+  usage=["mdd_jumpshoot_overbounce_debug <0|1>"],
+  summary="Console checks, RESULT line and jsob.log for every use.",
   sections=[("Information",
-             "+mdd_rocketjump_overbounce: 1 prints the chosen candidate, the checks against the server and a RESULT "
-             "line for every use, and appends the full detail to rjob.log in the mod folder: the starting state and "
-             "cvars, every usercmd sent (time, pmove slot, keys, view), the frames around the jump, and every server "
-             "playerstate of the whole flight next to the predicted one."),
+             "+mdd_jumpshoot_overbounce: 1 prints the aim, the chosen candidate, the checks against the server and a "
+             "RESULT line for every use, and appends the full detail to jsob.log in the mod folder: the starting "
+             "state and cvars, the floor meant, every usercmd sent (time, pmove slot, keys, view), the frames around "
+             "the jump, and every server playerstate of the whole flight next to the predicted one. With 0 the only "
+             "lines it ever prints are the ones that say why nothing was done."),
             ("Notes", RJOB_NOTE)],
-  examples=[("mdd_rocketjump_overbounce_debug 1", "Turn it on, use the key a few times, read the RESULT lines."),
-            ("mdd_rocketjump_overbounce_debug 0", "Off again: no console output, no log file.")],
-  related=["mdd_rocketjump_overbounce", "mdd_rocketjump_overbounce_explode_offset"])
+  examples=[("mdd_jumpshoot_overbounce_debug 1", "Turn it on, use the key a few times, read the RESULT lines."),
+            ("mdd_jumpshoot_overbounce_debug 0", "Off again: no log file.")],
+  related=["mdd_jumpshoot_overbounce", "mdd_jumpshoot_overbounce_explode_offset"])
 
 # --------------------------------------------------------------------------------------------- overbounce
 E(name="mdd_overbounce_jump", kind="button", group="overbounce",
@@ -511,8 +523,44 @@ E(name="mdd_overbounce_jump", kind="button", group="overbounce",
     ("bind space \"+mdd_overbounce_jump;+mdd_autojump\"", "Overbounce jump when there is one, a normal landing jump otherwise."),
     ("mdd_overbounce_debug 1", "See whether a landing was recognised as an overbounce."),
   ],
-  related=["mdd_overbounce_zero", "mdd_overbounce_min_fall", "mdd_overbounce_debug", "mdd_autojump",
-           "mdd_rocketjump_overbounce"])
+  related=["mdd_overbounce_shoot", "mdd_overbounce_jumpshoot", "mdd_overbounce_zero", "mdd_overbounce_min_fall",
+           "mdd_overbounce_debug", "mdd_autojump",
+           "mdd_jumpshoot_overbounce"])
+
+E(name="mdd_overbounce_shoot", kind="button", group="overbounce",
+  usage=["bind <key> +mdd_overbounce_shoot"],
+  summary="Fires your weapon the moment an overbounce landing has given you its speed, without jumping.",
+  sections=[
+    ("Information",
+     "While held: if you land with an overbounce, fires the weapon you hold as soon as the fall speed has been "
+     "converted, on the same detection +mdd_overbounce_jump uses. No jump. If the weapon is still reloading the "
+     "shot waits for it, up to 300 ms; beyond that there is none.\n\n"
+     "Held together with +mdd_overbounce_jump it behaves like +mdd_overbounce_jumpshoot."),
+    ("Notes", BUTTON_NOTE),
+  ],
+  examples=[("bind mouse5 +mdd_overbounce_shoot", "Hold mouse5 into an overbounce landing: the shot goes off with it."),
+            ("mdd_overbounce_debug 1", "See when the shot was sent, or why not.")],
+  related=["mdd_overbounce_jumpshoot", "mdd_overbounce_jump", "mdd_overbounce_min_fall", "mdd_overbounce_debug"])
+
+E(name="mdd_overbounce_jumpshoot", kind="button", group="overbounce",
+  usage=["bind <key> +mdd_overbounce_jumpshoot"],
+  summary="Jumps with an overbounce and fires right after the jump: a jump-shot out of the overbounce.",
+  sections=[
+    ("Information",
+     "While held: if you land with an overbounce, jumps on the first usercmd that keeps its speed, exactly as "
+     "+mdd_overbounce_jump does, and fires the weapon you hold as soon as that jump has been seen. Works with "
+     "whatever you hold: rocket, grenade, plasma.\n\n"
+     "The shot is never in the usercmd of the jump: it follows the jump by a usercmd or two, and the releases are "
+     "staggered by the input layer like every other automated jump + shot. If the overbounce leaves you hopping, "
+     "the jump waits for the landing and the shot waits for the jump. A weapon that is still reloading delays the "
+     "shot by up to 300 ms."),
+    ("Notes", BUTTON_NOTE),
+  ],
+  examples=[("bind mouse5 +mdd_overbounce_jumpshoot", "Hold mouse5 into an overbounce landing with the rocket launcher, looking at the floor."),
+            ("bind mouse4 +mdd_jumpshoot_overbounce; bind mouse5 +mdd_overbounce_jumpshoot",
+             "Tap mouse4 for a jump that lands as an overbounce, hold mouse5 to jump-shot out of it.")],
+  related=["mdd_overbounce_shoot", "mdd_overbounce_jump", "mdd_jumpshoot", "mdd_jumpshoot_overbounce",
+           "mdd_overbounce_debug"])
 
 E(name="mdd_overbounce_zero", kind="button", group="overbounce",
   usage=["bind <key> +mdd_overbounce_zero"],
@@ -520,18 +568,36 @@ E(name="mdd_overbounce_zero", kind="button", group="overbounce",
   sections=[
     ("Information",
      "While held in the air: uses the movement keys to bring your horizontal velocity to EXACTLY 0 so the landing is "
-     "a vertical overbounce. A vertical overbounce needs horizontal speed below 1 at the overbounce frame. Velocities "
-     "are snapped to integers, so the last step is done walking (1.29 ups per frame: 1 -> 0) instead of running "
-     "(2.56: 1 -> -2 -> 1 forever). On CPM it also ducks for the last few units.\n\n"
-     "Works best on VQ3. On CPM the side-strafe air acceleration can't settle near zero, so it only uses forward / "
-     "back close in and may leave a sideways unit if you aren't looking roughly along your velocity."),
+     "a vertical overbounce. A vertical overbounce needs horizontal speed below 1 at the overbounce frame.\n\n"
+     "How fast that goes is the engine's doing. On VQ3 the air acceleration is 2.56 ups per pmove whatever you "
+     "press, so losing 400 ups takes at least 156 pmoves, 1.25 seconds; the keys chosen get within about a tenth "
+     "of that. On CPM a strafe key alone brakes at 16.8 ups per pmove and back / forward at 6.4.\n\n"
+     "mdd_overbounce_zero_fast picks how the keys are chosen."),
     ("Notes", BUTTON_NOTE),
   ],
   examples=[
     ("bind mouse5 +mdd_overbounce_zero", "Fall from an overbounce height holding mouse5 to bounce straight back up."),
-    ("bind mouse5 \"+mdd_overbounce_zero\"", "After a straight-down +mdd_rocketjump_overbounce, hold it during the fall to keep the bounce vertical."),
+    ("bind mouse5 \"+mdd_overbounce_zero\"", "After a straight-down +mdd_jumpshoot_overbounce, hold it during the fall to keep the bounce vertical."),
   ],
-  related=["mdd_overbounce_jump", "mdd_overbounce_zwob", "mdd_overbounce_debug"])
+  related=["mdd_overbounce_zero_fast", "mdd_overbounce_jump", "mdd_overbounce_zwob", "mdd_overbounce_debug"])
+
+E(name="mdd_overbounce_zero_fast", kind="cvar", group="overbounce", default="1",
+  usage=["mdd_overbounce_zero_fast <0|1>"],
+  summary="How +mdd_overbounce_zero picks its keys: 1 tries every combination, 0 is the earlier fixed rules.",
+  sections=[("Information",
+             "1 (default): every frame one pmove of every key combination is worked out the way the engine does "
+             "it. Far from 0 the combination that leaves the least speed is held; close to 0 the shortest sequence "
+             "that ends on exactly 0 is searched, over running, walking and ducking, taking into account whether "
+             "the next usercmd runs no, one or two pmoves (pmove_fixed).\n\n"
+             "0: the earlier rules - the key direction nearest to straight against your velocity, walking for the "
+             "last units.\n\n"
+             "On VQ3 the two take about the same time, both close to the engine's limit of 2.56 ups per pmove; "
+             "there is nothing left to gain there. The difference is on CPM, where 1 uses a strafe key alone "
+             "whenever that brakes harder and finds an exact way onto 0, which the fixed rules mostly do not."),
+            ],
+  examples=[("mdd_overbounce_zero_fast 1", "Default."),
+            ("mdd_overbounce_zero_fast 0", "The earlier behaviour, for comparison.")],
+  related=["mdd_overbounce_zero"])
 
 E(name="mdd_overbounce_debug", kind="cvar", group="overbounce", default="0",
   usage=["mdd_overbounce_debug <0|1|2>"],

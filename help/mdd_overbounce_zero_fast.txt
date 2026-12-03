@@ -1,0 +1,40 @@
+==============================
+CVAR: mdd_overbounce_zero_fast
+==============================
+
+1. Information
+2. Usage examples
+3. See also
+
+------------------------------
+mdd_overbounce_zero_fast <0|1>
+------------------------------
+
+--------------
+1. Information
+--------------
+How +mdd_overbounce_zero picks its keys: 1 tries every combination, 0 is the earlier fixed rules.
+
+1 (default): every frame one pmove of every key combination is worked out the way the engine does it. Far from 0 the combination that leaves the least speed is held; close to 0 the shortest sequence that ends on exactly 0 is searched, over running, walking and ducking, taking into account whether the next usercmd runs no, one or two pmoves (pmove_fixed).
+
+0: the earlier rules - the key direction nearest to straight against your velocity, walking for the last units.
+
+On VQ3 the two take about the same time, both close to the engine's limit of 2.56 ups per pmove; there is nothing left to gain there. The difference is on CPM, where 1 uses a strafe key alone whenever that brakes harder and finds an exact way onto 0, which the fixed rules mostly do not.
+
+Default: "1"   Added: 2026-12-03
+
+-----------------
+2. Usage examples
+-----------------
+mdd_overbounce_zero_fast 1
+    Default.
+
+mdd_overbounce_zero_fast 0
+    The earlier behaviour, for comparison.
+
+-----------
+3. See also
+-----------
++mdd_overbounce_zero
+mdd_help mdd for the overview.
+

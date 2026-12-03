@@ -1,0 +1,42 @@
+====================================
+CVAR: mdd_jumpshoot_overbounce_debug
+====================================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+------------------------------------
+mdd_jumpshoot_overbounce_debug <0|1>
+------------------------------------
+
+--------------
+1. Information
+--------------
+Console checks, RESULT line and jsob.log for every use.
+
++mdd_jumpshoot_overbounce: 1 prints the aim, the chosen candidate, the checks against the server and a RESULT line for every use, and appends the full detail to jsob.log in the mod folder: the starting state and cvars, the floor meant, every usercmd sent (time, pmove slot, keys, view), the frames around the jump, and every server playerstate of the whole flight next to the predicted one. With 0 the only lines it ever prints are the ones that say why nothing was done.
+
+Default: "0"   Added: 2026-11-10
+
+--------
+2. Notes
+--------
+Part of +mdd_jumpshoot_overbounce; see that entry for the whole feature.
+
+-----------------
+3. Usage examples
+-----------------
+mdd_jumpshoot_overbounce_debug 1
+    Turn it on, use the key a few times, read the RESULT lines.
+
+mdd_jumpshoot_overbounce_debug 0
+    Off again: no log file.
+
+-----------
+4. See also
+-----------
++mdd_jumpshoot_overbounce, mdd_jumpshoot_overbounce_explode_offset
+mdd_help mdd for the overview.
+

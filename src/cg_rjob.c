@@ -1,18 +1,27 @@
 /*
   ==============================
-  +mdd_rocketjump_overbounce
+  +mdd_jumpshoot_overbounce
 
-  One rocket jump per key press, aimed where the player is looking, chosen so that the landing is an
-  overbounce. At a fixed view angle the only free parameter is how many usercmds lie between the jump and
-  the shot; each value gives one knockback and therefore one landing, and only about one landing in twenty
-  ends within the 0.25 unit ground trace. So the pitch may additionally be nudged by up to
-  mdd_rocketjump_overbounce_nudge degrees right before the shot (restored afterwards), which makes an
-  overbounce reachable nearly always. Of all candidates that overbounce, the highest one is taken - the
-  closest to the best rocket jump possible at that view angle.
+  One jump + shot per key press whose landing is an overbounce on the floor under the crosshair. The view the
+  player has is only used to say which floor is meant: the aim of the shot is worked out, the view is turned
+  there, the jump and the shot are sent, and the view is turned back.
+
+  Two steps:
+    aim     If the floor meant is the one the player stands on, the shot goes as straight down as the engine
+            lets a view look - that is the highest jump there is. For a floor at another height a coarse scan
+            over the pitch finds the shot that lands on it hardest, first with the yaw left alone (a player
+            who is already moving toward it needs no push), then looking away from it, so that the blast
+            pushes toward it.
+    search  From that aim: every jump-to-shot delay, the pitch up to mdd_jumpshoot_overbounce_nudge degrees
+            around it and - when the player stands still - the yaw around it, in steps that move the impact
+            by about one unit. Each combination is one knockback and so one landing, and only about one
+            landing in twenty ends within the 0.25 unit ground trace; the first ring of the search that
+            contains an overbounce on the floor meant supplies the jump, the hardest landing in it.
 
   Every candidate is simulated the way the server will run it (VQ3, 8 ms usercmds):
     jump usercmd    PM_CheckJump (270 ups) + PM_AirMove, gravity half step, velocity snapped every pmove
-    fire usercmd    muzzle from the truncated origin + viewheight + 14 forward, truncated; 900 ups, 50 ms prestep
+    fire usercmd    muzzle from the truncated origin + viewheight + 14 forward, truncated; the missile's speed,
+                    splash damage and radius are those of the weapon held (rocket, plasma, BFG), 50 ms prestep
     server frames   the missile advances one server frame at a time; the impact is SnapVectorTowards'ed
     explosion       G_RadiusDamage against the truncated origin's box grown by 1; (int)points;
                     velocity += normalize(exact origin - blast + (0 0 24)) * 5 * points
@@ -20,7 +29,7 @@
                     (overbounce) or hits the floor (normal landing)
 
   What can't be known from the client is how many of our usercmds the server has run when the missile
-  explodes. Offline that is fixed; mdd_rocketjump_overbounce_explode_offset shifts it, and the debug cvar
+  explodes. Offline that is fixed; mdd_jumpshoot_overbounce_explode_offset shifts it, and the debug cvar
   prints predicted against actual state so it can be calibrated.
   ==============================
 */
@@ -46,13 +55,17 @@
 #define RJ_MAX_POST        1500 // usercmds after the explosion kept to compare the whole flight with the server
 #define RJ_MAX_FLIGHT      2500 // usercmds of flight simulated before giving up (20 s)
 #define RJ_MAX_MISSILE     60   // server frames a missile is followed
-#define RJ_NUDGE_STEP      9    // pitch search step in usercmd angle units (65536 per turn): ~0.05 degrees
+#define RJ_NUDGE_STEP      9    // smallest search step in usercmd angle units (65536 per turn): ~0.05 degrees
+#define RJ_YAW_STEPS       12   // yaw steps to either side of the aim that are searched
+#define RJ_RESTORE_LAG     5    // usercmds after the blast by which the view is back where the player had it
+#define RJ_AIM_MARGIN      .3f  // degrees the straight-down aim stays clear of the pitch clamp
+#define RJ_COARSE_STEP     4.f  // degrees between the pitches of the coarse scan
+#define RJ_COARSE_MIN      25.f // shallowest pitch of the coarse scan
+#define RJ_TARGET_TOL      .5f  // how far from the floor meant a landing may be and still count as on it
 #define RJ_OB_MIN_SPEED    100  // downward speed still held on the ground that counts as an overbounce
 #define RJ_PITCH_LIMIT     (16000.f * 360.f / 65536.f) // PM_UpdateViewAngles clamps pitch to 16000 angle units = 87.89 deg
-#define RJ_SPLASH_DAMAGE   100.f
-#define RJ_SPLASH_RADIUS   120.f
-#define RJ_KNOCKBACK_SCALE 5.f // g_knockback 1000 / mass 200
-#define RJ_FLIGHT_CACHE    256
+#define RJ_KNOCKBACK_SCALE 5.f                         // g_knockback 1000 / mass 200
+#define RJ_FLIGHT_CACHE    2048
 
 static vmCvar_t rj_nudge;
 static vmCvar_t rj_delay_max;
@@ -60,16 +73,16 @@ static vmCvar_t rj_explode_offset;
 static vmCvar_t rj_debug;
 
 static cvarTable_t rj_cvars[] = {
-  { &rj_nudge, "mdd_rocketjump_overbounce_nudge", "2", CVAR_ARCHIVE_ND },
-  { &rj_delay_max, "mdd_rocketjump_overbounce_delay_max", "6", CVAR_ARCHIVE_ND },
-  { &rj_explode_offset, "mdd_rocketjump_overbounce_explode_offset", "0", CVAR_ARCHIVE_ND },
-  { &rj_debug, "mdd_rocketjump_overbounce_debug", "0", CVAR_ARCHIVE_ND },
+  { &rj_nudge, "mdd_jumpshoot_overbounce_nudge", "15", CVAR_ARCHIVE_ND },
+  { &rj_delay_max, "mdd_jumpshoot_overbounce_delay_max", "6", CVAR_ARCHIVE_ND },
+  { &rj_explode_offset, "mdd_jumpshoot_overbounce_explode_offset", "0", CVAR_ARCHIVE_ND },
+  { &rj_debug, "mdd_jumpshoot_overbounce_debug", "0", CVAR_ARCHIVE_ND },
 };
 
 static qboolean held;
 
 //
-// output: everything goes to the console when the debug cvar is on, and - with more detail - to rjob.log in
+// output: everything goes to the console when the debug cvar is on, and - with more detail - to jsob.log in
 // the mod folder, so a failed use can be diagnosed afterwards without relying on what fit on screen
 //
 static fileHandle_t log_file;
@@ -95,7 +108,7 @@ static void log_write(char const* text)
 static void log_begin(void)
 {
   if (log_open || !rj_debug.integer) return;
-  log_open = trap_FS_FOpenFile("rjob.log", &log_file, FS_APPEND) >= 0 && log_file;
+  log_open = trap_FS_FOpenFile("jsob.log", &log_file, FS_APPEND) >= 0 && log_file;
 }
 
 static void log_end(void)
@@ -227,6 +240,7 @@ typedef struct
   qboolean  valid;
   int32_t   delay;       // usercmds between the jump usercmd and the fire usercmd
   int32_t   nudge;       // pitch change in usercmd angle units
+  int32_t   nudge_yaw;   // yaw change in usercmd angle units
   int32_t   explode_cmd; // usercmd index (jump = 0) after which the blast is applied
   int32_t   knockback;
   vec3_t    blast;
@@ -235,6 +249,7 @@ typedef struct
   int32_t   land_cmd; // usercmd index of the landing
   float     apex;     // above the starting height
   float     land_speed;
+  vec3_t    land; // origin at the landing
 } candidate_t;
 
 // everything the search needs about "now"
@@ -246,13 +261,32 @@ typedef struct
   vec3_t        maxs;
   float         start_z;
   int32_t       server_msec;
-  qboolean      synchronous;     // g_synchronousClients 1: usercmds are run inside the server frame
+  qboolean      synchronous;   // g_synchronousClients 1: usercmds are run inside the server frame
+  float         splash_damage; // of the weapon held
+  float         splash_radius;
   uint32_t      reachable;       // bit d: some usercmd can end exactly d slots after a jump sent within a few frames
   state_t       pre[RJ_MAX_PRE]; // state after usercmd i, no explosion
   int32_t       num_pre;
 } world_t;
 
 static world_t w;
+
+// The floor the overbounce is meant for, fixed when the key goes down.
+typedef struct
+{
+  qboolean other;   // not the floor the player stands on
+  vec3_t   point;   // where the crosshair met it
+  float    stand_z; // origin height of a player standing on it
+} target_t;
+
+static target_t aimed;
+static float    home_yaw;        // the player's own view yaw, which the view returns to after the shot
+static int32_t  sim_restore_cmd; // usercmd index from which a simulated flight has the view back there
+
+static qboolean on_target(float land_z)
+{
+  return fabsf(land_z - aimed.stand_z) < RJ_TARGET_TOL;
+}
 
 //
 // movement
@@ -264,8 +298,11 @@ static void air_accelerate(state_t* s, int32_t cmd_index)
   cmd.upmove    = cmd_index < w.jump_hold ? 127 : 0;
   if (!cmd.forwardmove && !cmd.rightmove) return;
 
-  vec3_t forward, right, wishvel, wishdir;
-  AngleVectors(w.ps.viewangles, forward, right, NULL);
+  // the movement keys act along the view: the turned one until the shot is out, the player's own after
+  vec3_t angles, forward, right, wishvel, wishdir;
+  VectorCopy(w.ps.viewangles, angles);
+  if (cmd_index >= sim_restore_cmd) angles[YAW] = home_yaw;
+  AngleVectors(angles, forward, right, NULL);
   forward[2] = 0;
   right[2]   = 0;
   VectorNormalize(forward);
@@ -411,8 +448,9 @@ static void simulate_pre(void)
   state_t s;
   VectorCopy(w.ps.origin, s.origin);
   VectorCopy(w.ps.velocity, s.velocity);
-  s.velocity[2] = JUMP_VELOCITY; // PM_CheckJump
-  w.num_pre     = 0;
+  s.velocity[2]   = JUMP_VELOCITY; // PM_CheckJump
+  w.num_pre       = 0;
+  sim_restore_cmd = RJ_MAX_PRE + RJ_MAX_FLIGHT; // not before the blast
   for (int32_t i = 0; i < RJ_MAX_PRE; ++i)
   {
     if (air_move(&s, i) != MOVE_AIR) break; // ceiling, wall or already back down: nothing usable beyond
@@ -433,13 +471,14 @@ static qboolean muzzle_from_exact_origin;
 // *certain (optional) is set when the rocket lands within the 50 ms prestep distance: then it explodes in the
 // first server frame after the shot whatever the frame phase. Past that, whether the blast comes one usercmd
 // earlier or later depends on how server frames fall between usercmds, which is not modelled exactly yet.
-static int32_t rocket_impact(state_t const* s, float pitch, vec3_t blast, qboolean* certain)
+static int32_t rocket_impact(state_t const* s, float pitch, float yaw, vec3_t blast, qboolean* certain)
 {
   if (certain) *certain = qfalse;
   playerState_t fps = w.ps;
   VectorCopy(s->origin, fps.origin);
   VectorCopy(s->velocity, fps.velocity);
   fps.viewangles[PITCH] = pitch;
+  fps.viewangles[YAW]   = yaw;
 
   gentity_t ent;
   memset(&ent, 0, sizeof(ent));
@@ -449,6 +488,8 @@ static int32_t rocket_impact(state_t const* s, float pitch, vec3_t blast, qboole
   memset(&m, 0, sizeof(m));
   FireWeapon(&fps, &m, &ent);
   if (m.s.pos.trType != TR_LINEAR) return 0;
+  w.splash_damage = (float)m.splashDamage;
+  w.splash_radius = (float)m.splashRadius;
 
   vec3_t prev;
   VectorCopy(m.s.pos.trBase, prev);
@@ -506,9 +547,9 @@ static int32_t apply_blast(state_t* s, vec3_t const blast)
       v[i] = 0;
   }
   float const dist = VectorLength(v);
-  if (dist >= RJ_SPLASH_RADIUS) return 0;
+  if (w.splash_radius <= 0 || dist >= w.splash_radius) return 0;
 
-  int32_t const knockback = (int32_t)(RJ_SPLASH_DAMAGE * (1.f - dist / RJ_SPLASH_RADIUS));
+  int32_t const knockback = (int32_t)(w.splash_damage * (1.f - dist / w.splash_radius));
   if (knockback <= 0) return 0;
 
   VectorSubtract(s->origin, blast, dir);
@@ -526,11 +567,14 @@ typedef struct
 {
   int32_t   explode_cmd;
   vec3_t    blast;
+  int32_t   yaw_key; // yaw the flight was simulated with, where that matters (movement keys held)
   int32_t   knockback;
+  qboolean  flown; // qfalse: ruled out by the vertical check alone, the landing was never simulated
   landing_t landing;
   int32_t   land_cmd;
   float     apex;
   float     land_speed;
+  vec3_t    land;
 } flight_t;
 
 static flight_t flights[RJ_FLIGHT_CACHE];
@@ -539,10 +583,12 @@ static int32_t  num_flights;
 // post[] (optional) receives the states after each usercmd following the explosion
 static void fly(state_t s, int32_t explode_cmd, flight_t* f, state_t* post, int32_t* num_post)
 {
-  f->landing    = LAND_UNKNOWN;
-  f->land_cmd   = 0;
-  f->apex       = s.origin[2] - w.start_z;
-  f->land_speed = 0;
+  f->flown        = qtrue;
+  f->landing      = LAND_UNKNOWN;
+  f->land_cmd     = 0;
+  f->apex         = s.origin[2] - w.start_z;
+  f->land_speed   = 0;
+  sim_restore_cmd = explode_cmd + RJ_RESTORE_LAG;
   for (int32_t i = 1; i <= RJ_MAX_FLIGHT; ++i)
   {
     float const  vz = s.velocity[2];
@@ -552,6 +598,7 @@ static void fly(state_t s, int32_t explode_cmd, flight_t* f, state_t* post, int3
     if (r == MOVE_AIR) continue;
     f->land_cmd   = explode_cmd + i;
     f->land_speed = -s.velocity[2];
+    VectorCopy(s.origin, f->land);
     if (r == MOVE_GROUND && s.velocity[2] < -RJ_OB_MIN_SPEED)
       f->landing = LAND_OVERBOUNCE;
     else if (r == MOVE_LANDED && vz < 0)
@@ -560,15 +607,43 @@ static void fly(state_t s, int32_t explode_cmd, flight_t* f, state_t* post, int3
   }
 }
 
-static candidate_t evaluate(int32_t delay, int32_t nudge, float pitch)
+// Could a free fall from `s`, the state right after the blast, end as an overbounce on the floor meant? Only
+// the height is followed - nothing but gravity changes velocity[2] in the air - with the arithmetic air_move
+// uses, so this costs no traces. It leans toward yes: what passes is simulated against the map anyway.
+static qboolean may_overbounce(state_t const* s)
 {
+  float z = s->origin[2], v = s->velocity[2];
+  for (int32_t i = 0; i < RJ_MAX_FLIGHT; ++i)
+  {
+    float const end_v = v - (float)w.ps.gravity * pm_frametime;
+    float const end_z = z + pm_frametime * ((v + end_v) * .5f);
+    if (end_v < 0 && end_z < aimed.stand_z + .25f + .02f)
+    {
+      // down at the floor: within the ground trace and still fast, or through it (a normal landing)
+      return end_z > aimed.stand_z - .02f && end_v < -RJ_OB_MIN_SPEED;
+    }
+    z = end_z;
+    v = rintf(end_v);
+  }
+  return qfalse;
+}
+
+// One candidate: the shot `delay` usercmds after the jump, with the view turned by the given angle units from
+// where it is. With full == qfalse a candidate that can't overbounce on the floor meant is not flown: it
+// comes back valid, with its knockback, and landing unknown.
+static candidate_t evaluate(int32_t delay, int32_t nudge, int32_t nudge_yaw, qboolean full)
+{
+  float const unit = 360.f / 65536.f;
   candidate_t c;
   memset(&c, 0, sizeof(c));
-  c.delay = delay;
-  c.nudge = nudge;
+  c.delay     = delay;
+  c.nudge     = nudge;
+  c.nudge_yaw = nudge_yaw;
   if (delay >= w.num_pre) return c;
 
-  int32_t const k = rocket_impact(&w.pre[delay], pitch, c.blast, &c.certain);
+  float const   pitch = w.ps.viewangles[PITCH] + (float)nudge * unit;
+  float const   yaw   = w.ps.viewangles[YAW] + (float)nudge_yaw * unit;
+  int32_t const k     = rocket_impact(&w.pre[delay], pitch, yaw, c.blast, &c.certain);
   if (!k) return c;
 
   // usercmds the server runs between the fire usercmd and the frame the missile explodes in
@@ -577,34 +652,45 @@ static candidate_t evaluate(int32_t delay, int32_t nudge, float pitch)
   c.explode_cmd = delay + extra;
   if (c.explode_cmd >= w.num_pre) return c;
 
+  // with movement keys down the flight depends on where the view points while it is turned
+  int32_t const yaw_key = (w.cmd.forwardmove || w.cmd.rightmove) ? nudge_yaw : 0;
+
+  flight_t* f = NULL;
   for (int32_t i = 0; i < num_flights; ++i)
   {
-    flight_t const* f = &flights[i];
-    if (f->explode_cmd != c.explode_cmd || !VectorCompare(f->blast, c.blast)) continue;
-    c.knockback  = f->knockback;
-    c.landing    = f->landing;
-    c.land_cmd   = f->land_cmd;
-    c.apex       = f->apex;
-    c.land_speed = f->land_speed;
-    c.valid      = f->knockback > 0;
-    return c;
+    flight_t* const g = &flights[i];
+    if (g->explode_cmd != c.explode_cmd || g->yaw_key != yaw_key || !VectorCompare(g->blast, c.blast)) continue;
+    f = g;
+    break;
   }
 
-  flight_t f;
-  memset(&f, 0, sizeof(f));
-  f.explode_cmd = c.explode_cmd;
-  VectorCopy(c.blast, f.blast);
-  state_t s   = w.pre[c.explode_cmd];
-  f.knockback = apply_blast(&s, c.blast);
-  if (f.knockback > 0) fly(s, c.explode_cmd, &f, NULL, NULL);
-  if (num_flights < RJ_FLIGHT_CACHE) flights[num_flights++] = f;
+  flight_t fresh;
+  if (!f)
+  {
+    memset(&fresh, 0, sizeof(fresh));
+    fresh.explode_cmd = c.explode_cmd;
+    fresh.yaw_key     = yaw_key;
+    VectorCopy(c.blast, fresh.blast);
+    f = num_flights < RJ_FLIGHT_CACHE ? &flights[num_flights++] : &fresh;
+    if (f != &fresh) *f = fresh;
+    state_t s    = w.pre[c.explode_cmd];
+    f->knockback = apply_blast(&s, c.blast);
+    if (f->knockback > 0 && (full || may_overbounce(&s))) fly(s, c.explode_cmd, f, NULL, NULL);
+  }
+  else if (full && !f->flown && f->knockback > 0)
+  {
+    state_t s = w.pre[c.explode_cmd];
+    apply_blast(&s, c.blast);
+    fly(s, c.explode_cmd, f, NULL, NULL);
+  }
 
-  c.knockback  = f.knockback;
-  c.landing    = f.landing;
-  c.land_cmd   = f.land_cmd;
-  c.apex       = f.apex;
-  c.land_speed = f.land_speed;
-  c.valid      = f.knockback > 0;
+  c.knockback  = f->knockback;
+  c.landing    = f->landing;
+  c.land_cmd   = f->land_cmd;
+  c.apex       = f->apex;
+  c.land_speed = f->land_speed;
+  VectorCopy(f->land, c.land);
+  c.valid = f->knockback > 0;
   return c;
 }
 
@@ -769,6 +855,12 @@ static void capture_state(playerState_t const* ps, state_t const* start, int32_t
   last_cmd   = w.cmd;
   last_hold  = jump_hold;
   simulate_pre();
+
+  // splash damage and radius of the weapon held
+  {
+    vec3_t blast;
+    rocket_impact(start, w.ps.viewangles[PITCH], w.ps.viewangles[YAW], blast, NULL);
+  }
 }
 
 static void capture(playerState_t const* ps, int32_t jump_hold)
@@ -780,40 +872,93 @@ static void capture(playerState_t const* ps, int32_t jump_hold)
   w.reachable = reachable_delays();
 }
 
-// Best candidate over the given pitch offsets: the highest overbounce, else (ob == NULL result) nothing.
-// *best_plain receives the highest jump at offset 0 regardless of the landing.
-static candidate_t search(int32_t max_nudge, candidate_t* best_plain)
+static qboolean better(candidate_t const* c, candidate_t const* than)
 {
-  candidate_t best, best_uncertain;
+  if (!c->valid || c->landing != LAND_OVERBOUNCE || !on_target(c->land[2])) return qfalse;
+  if (!than->valid) return qtrue;
+  if (c->certain != than->certain) return c->certain;
+  return c->land_speed > than->land_speed + .01f;
+}
+
+// Height of the eye above the floor the player stands on, for turning angle steps into distances there.
+static float eye_height(void)
+{
+  return (float)w.ps.viewheight - player_mins[2];
+}
+
+// Angle units that move the impact of a shot at `pitch` by `dist` units along the floor, toward or away from
+// the player.
+static int32_t pitch_step(float pitch, float dist)
+{
+  float const sp    = sinf(DEG2RAD(pitch));
+  float const rad   = dist * sp * sp / eye_height();
+  int32_t     units = (int32_t)(rad * (65536.f / (2.f * (float)M_PI)));
+  if (units < RJ_NUDGE_STEP) units = RJ_NUDGE_STEP;
+  return units;
+}
+
+// Angle units that move it by one unit sideways.
+static int32_t yaw_step(float pitch)
+{
+  float const tp = tanf(DEG2RAD(pitch));
+  float       r  = tp > .01f ? eye_height() / tp : 1e6f; // how far out the shot meets the floor
+  if (r < 1) r = 1;
+  int32_t units = (int32_t)(65536.f / (2.f * (float)M_PI) / r);
+  if (units < RJ_NUDGE_STEP) units = RJ_NUDGE_STEP;
+  return units;
+}
+
+// The best overbounce on the floor meant, searching outward from the present view: the pitch up to max_nudge
+// units either way and, with vary_yaw, the yaw RJ_YAW_STEPS steps either way. The search goes ring by ring,
+// a ring being one pitch offset with every yaw offset and delay, and stops after the first ring that holds
+// an overbounce whose timing is certain: the rings further out push less straight and land softer.
+// *best_plain receives the highest jump at the exact view regardless of the landing.
+static candidate_t search(int32_t max_nudge, qboolean vary_yaw, candidate_t* best_plain)
+{
+  candidate_t best;
   memset(&best, 0, sizeof(best));
-  memset(&best_uncertain, 0, sizeof(best_uncertain));
   if (best_plain) memset(best_plain, 0, sizeof(*best_plain));
 
   float const unit = 360.f / 65536.f;
-  // smallest offsets first, so that among equally high overbounces the least view change wins
-  for (int32_t step = 0; step * RJ_NUDGE_STEP <= max_nudge; ++step)
+  // movement on the ground does not care about the pitch, so a moving player's search is exact in it and may
+  // step finely; standing still the yaw is free as well and the steps follow the one-unit grid blasts snap to
+  int32_t const step_units = pitch_step(w.ps.viewangles[PITCH], vary_yaw ? .5f : .25f);
+
+  for (int32_t step = 0; step * step_units <= max_nudge; ++step)
   {
     for (int32_t sign = 1; sign >= -1; sign -= 2)
     {
       if (step == 0 && sign < 0) continue;
-      int32_t const nudge = sign * step * RJ_NUDGE_STEP;
+      int32_t const nudge = sign * step * step_units;
       float const   pitch = w.ps.viewangles[PITCH] + (float)nudge * unit;
       // the exact view is always a candidate; a nudge can't push the view past the engine's pitch clamp
       if (nudge != 0 && fabsf(pitch) > RJ_PITCH_LIMIT) continue;
-      for (int32_t d = 1; d <= delay_max(); ++d)
+      // one unit sideways is a different angle on every ring
+      int32_t const yaw_units = yaw_step(pitch);
+      int32_t       yaw_steps = 0;
+      if (vary_yaw && max_nudge > 0)
       {
-        if (!(w.reachable & (1u << d))) continue; // no usercmd will end on that slot
-        candidate_t const c = evaluate(d, nudge, pitch);
-        if (!c.valid) continue;
-        if (best_plain && nudge == 0 && (!best_plain->valid || c.apex > best_plain->apex)) *best_plain = c;
-        if (c.landing != LAND_OVERBOUNCE) continue;
-        // a blast whose usercmd is certain beats a higher one whose timing depends on the frame phase
-        candidate_t* const slot = c.certain ? &best : &best_uncertain;
-        if (!slot->valid || c.apex > slot->apex + .01f) *slot = c;
+        yaw_steps = 32768 / yaw_units; // no further than straight behind
+        if (yaw_steps > RJ_YAW_STEPS) yaw_steps = RJ_YAW_STEPS;
+      }
+      for (int32_t y = 0; y <= 2 * yaw_steps; ++y)
+      {
+        // 0, +1, -1, +2, -2, ...
+        int32_t const  nudge_yaw = (y & 1 ? (y + 1) / 2 : -(y / 2)) * yaw_units;
+        qboolean const exact     = nudge == 0 && nudge_yaw == 0;
+        for (int32_t d = 1; d <= delay_max(); ++d)
+        {
+          if (!(w.reachable & (1u << d))) continue; // no usercmd will end on that slot
+          candidate_t const c = evaluate(d, nudge, nudge_yaw, exact && best_plain != NULL);
+          if (!c.valid) continue;
+          if (best_plain && exact && (!best_plain->valid || c.apex > best_plain->apex)) *best_plain = c;
+          if (better(&c, &best)) best = c;
+        }
       }
     }
+    if (best.valid && best.certain) break;
   }
-  return best.valid ? best : best_uncertain;
+  return best;
 }
 
 //
@@ -823,6 +968,7 @@ static candidate_t search(int32_t max_nudge, candidate_t* best_plain)
 typedef enum
 {
   RJ_IDLE,
+  RJ_AIMING, // the view is being turned to the aim; the search starts from what it then is
   RJ_ARMED,  // plan fixed, waiting for a frame whose usercmd opens a new pmove slot to jump in
   RJ_JUMPED, // jump sent, waiting for the slot the shot belongs in
   RJ_ACTIVE, // jump and shot are out
@@ -833,10 +979,11 @@ static int32_t    frame_counter;
 static qboolean   was_held;
 static int32_t    state_time;
 static int32_t    attempts;
-static qboolean   retry;
 
-static int32_t  nudge_applied; // usercmd angle units currently added to the user's pitch
+static int32_t  applied[2]; // usercmd angle units currently added to the player's view: [PITCH], [YAW]
+static int32_t  fine[2];    // the part of that which the search added on top of the aim
 static char     saved_pitchspeed[MAX_CVAR_VALUE_STRING];
+static char     saved_yawspeed[MAX_CVAR_VALUE_STRING];
 static char     saved_anglespeedkey[MAX_CVAR_VALUE_STRING];
 static qboolean look_saved;
 
@@ -857,8 +1004,9 @@ static int32_t     plan_jump_frame; // frame counter when the jump was sent
 static qboolean    reported_fire, reported_blast, reported_landing, restore_done;
 
 // diagnosis of the run in progress
-static float     wanted_pitch; // view pitch the search asked for (after the nudge)
-static usercmd_t track_ref;    // the jump usercmd: view and movement keys everything else is compared with
+static float     wanted_pitch; // view the search asked for (after the nudge)
+static float     wanted_yaw;
+static usercmd_t track_ref; // the jump usercmd: view and movement keys everything else is compared with
 static qboolean  track_have_ref;
 static int32_t   track_cmd;       // last usercmd number logged
 static int32_t   track_snap_time; // commandTime of the last snapshot logged
@@ -867,42 +1015,65 @@ static qboolean  timing_off, blast_mismatch, view_changed, keys_changed;
 
 // One exact turn costs one frame: CL_AdjustAngles adds 0.001 * frametime * speed * (msec / frame_msec), and
 // with a 1 ms key press the frame times are meant to cancel. They don't always (about one pulse in five came
-// out at roughly an eighth of the turn), so the turn is closed-loop: pulse, read the pitch the usercmds
-// really carry, pulse the remainder, until it is exact.
-static int32_t  turn_target; // usercmd pitch (0..65535) the view has to end on
+// out at roughly an eighth of the turn), so the turn is closed-loop: pulse, read the angles the usercmds
+// really carry, pulse the remainder, until it is exact. Pitch goes through +lookup / +lookdown and
+// cl_pitchspeed, yaw through +left / +right and cl_yawspeed.
+static int32_t  turn_target[2]; // usercmd angles (0..65535) the view has to end on
 static qboolean turn_active;
 static int32_t  turn_tries, turn_frame;
 
-static int32_t latest_cmd_pitch(void)
+static int32_t latest_cmd_angle(int32_t axis)
 {
   usercmd_t c;
-  return trap_GetUserCmd(trap_GetCurrentCmdNumber(), &c) ? (c.angles[PITCH] & 65535) : 0;
+  return trap_GetUserCmd(trap_GetCurrentCmdNumber(), &c) ? (c.angles[axis] & 65535) : 0;
 }
 
-static void turn_pulse(int32_t units)
+static void turn_pulse(int32_t pitch_units, int32_t yaw_units)
 {
   if (!look_saved)
   {
     trap_Cvar_VariableStringBuffer("cl_pitchspeed", saved_pitchspeed, sizeof(saved_pitchspeed));
+    trap_Cvar_VariableStringBuffer("cl_yawspeed", saved_yawspeed, sizeof(saved_yawspeed));
     trap_Cvar_VariableStringBuffer("cl_anglespeedkey", saved_anglespeedkey, sizeof(saved_anglespeedkey));
     look_saved = qtrue;
   }
-  float const degrees = (float)abs(units) * (360.f / 65536.f);
   trap_Cvar_Set("cl_anglespeedkey", "1");
-  trap_Cvar_Set("cl_pitchspeed", vaf("%.6f", degrees * 1000.f));
-  pulse_key(units > 0 ? K_LOOKDOWN : K_LOOKUP, 1); // +lookdown increases pitch
+  if (pitch_units)
+  {
+    trap_Cvar_Set("cl_pitchspeed", vaf("%.6f", (float)abs(pitch_units) * (360.f / 65536.f) * 1000.f));
+    pulse_key(pitch_units > 0 ? K_LOOKDOWN : K_LOOKUP, 1); // +lookdown increases pitch
+  }
+  if (yaw_units)
+  {
+    trap_Cvar_Set("cl_yawspeed", vaf("%.6f", (float)abs(yaw_units) * (360.f / 65536.f) * 1000.f));
+    pulse_key(yaw_units > 0 ? K_LEFT : K_RIGHT, 1); // +left increases yaw
+  }
   turn_frame = frame_counter;
 }
 
-// Turn the view by `units` from where it is now.
-static void turn_pitch(int32_t units)
+// Turn the view by these angle units from where it is now.
+static void turn_view(int32_t pitch_units, int32_t yaw_units)
 {
-  if (!units) return;
-  turn_target = (latest_cmd_pitch() + units) & 65535;
-  turn_active = qtrue;
-  turn_tries  = 0;
-  nudge_applied += units;
-  turn_pulse(units);
+  if (!pitch_units && !yaw_units) return;
+  turn_target[PITCH] = (latest_cmd_angle(PITCH) + pitch_units) & 65535;
+  turn_target[YAW]   = (latest_cmd_angle(YAW) + yaw_units) & 65535;
+  turn_active        = qtrue;
+  turn_tries         = 0;
+  applied[PITCH] += pitch_units;
+  applied[YAW] += yaw_units;
+  turn_pulse(pitch_units, yaw_units);
+}
+
+// Back to the view the player had.
+static void turn_home(void)
+{
+  turn_view(-applied[PITCH], -applied[YAW]);
+  fine[PITCH] = fine[YAW] = 0;
+}
+
+static qboolean view_is_home(void)
+{
+  return applied[PITCH] == 0 && applied[YAW] == 0;
 }
 
 // Every frame: finish a turn in progress. Returns qtrue while one is still being corrected.
@@ -910,15 +1081,18 @@ static qboolean turn_update(void)
 {
   if (!turn_active) return qfalse;
   if (frame_counter - turn_frame < 2) return qtrue; // let the pulse reach a usercmd
-  int32_t const rest = (int16_t)(turn_target - latest_cmd_pitch());
-  if (rest == 0 || ++turn_tries > 8)
+  int32_t const rest_pitch = (int16_t)(turn_target[PITCH] - latest_cmd_angle(PITCH));
+  int32_t const rest_yaw   = (int16_t)(turn_target[YAW] - latest_cmd_angle(YAW));
+  if ((rest_pitch == 0 && rest_yaw == 0) || ++turn_tries > 8)
   {
-    if (rest != 0) out(vaf("^3[rjob] ^1view turn still %i units off after 8 corrections^3\n", rest));
+    if (rest_pitch != 0 || rest_yaw != 0)
+      out(vaf(
+        "^3[jsob] ^1view turn still %i / %i units off (pitch / yaw) after 8 corrections^3\n", rest_pitch, rest_yaw));
     turn_active = qfalse;
     return qfalse;
   }
-  log_write(vaf("  view turn: %i units left, correcting (try %i)\n", rest, turn_tries));
-  turn_pulse(rest);
+  log_write(vaf("  view turn: %i / %i units left, correcting (try %i)\n", rest_pitch, rest_yaw, turn_tries));
+  turn_pulse(rest_pitch, rest_yaw);
   return qtrue;
 }
 
@@ -926,6 +1100,7 @@ static void restore_look_cvars(void)
 {
   if (!look_saved) return;
   trap_Cvar_Set("cl_pitchspeed", saved_pitchspeed);
+  trap_Cvar_Set("cl_yawspeed", saved_yawspeed);
   trap_Cvar_Set("cl_anglespeedkey", saved_anglespeedkey);
   look_saved = qfalse;
 }
@@ -933,11 +1108,12 @@ static void restore_look_cvars(void)
 static void describe(char const* what, candidate_t const* c)
 {
   out(vaf(
-    "^3[rjob] %s: shot %i cmds after the jump, pitch %+.2f deg, blast %i pts after cmd %i (%s), apex %.1f, %s at cmd %i "
-    "(%.0f ups)\n",
+    "^3[jsob] %s: shot %i cmds after the jump, pitch %+.2f yaw %+.2f deg, blast %i pts after cmd %i (%s), apex %.1f, %s at "
+    "cmd %i (%.0f ups)\n",
     what,
     c->delay,
     (float)c->nudge * (360.f / 65536.f),
+    (float)c->nudge_yaw * (360.f / 65536.f),
     c->knockback,
     c->explode_cmd,
     c->certain ? "timing certain" : "^1timing depends on the frame phase^3",
@@ -972,7 +1148,7 @@ static void set_plan(candidate_t const* c)
   // where the blast would be under the other muzzle model, for the debug comparison
   muzzle_from_exact_origin = qtrue;
   VectorClear(plan_blast_alt);
-  rocket_impact(&w.pre[c->delay], plan_pitch, plan_blast_alt, NULL);
+  rocket_impact(&w.pre[c->delay], plan_pitch, w.ps.viewangles[YAW], plan_blast_alt, NULL);
   muzzle_from_exact_origin = qfalse;
 }
 
@@ -1006,13 +1182,13 @@ static qboolean ready(playerState_t const* ps, qboolean say)
   char const* why = NULL;
   if (ps->groundEntityNum == ENTITYNUM_NONE)
     why = "not on the ground";
-  else if (ps->weapon != WP_ROCKET_LAUNCHER)
-    why = "the rocket launcher isn't the current weapon";
+  else if (ps->weapon != WP_ROCKET_LAUNCHER && ps->weapon != WP_PLASMAGUN && ps->weapon != WP_BFG)
+    why = "the weapon held has to be the rocket launcher, the plasma gun or the BFG";
   else if (ps->weaponTime > 0)
     why = "the weapon isn't ready";
   else if (ps->weaponstate != WEAPON_READY && ps->weaponstate != WEAPON_FIRING)
     why = "the weapon is being switched";
-  if (why && say) tell(vaf("^3[rjob] nothing done: %s\n", why));
+  if (why && say) tell(vaf("^3[jsob] nothing done: %s\n", why));
   return why == NULL;
 }
 
@@ -1041,16 +1217,15 @@ static void extrapolate_ground(playerState_t const* ps)
   }
 }
 
-static qboolean better(candidate_t const* c, candidate_t const* than)
+static qboolean is_moving(playerState_t const* ps)
 {
-  if (!c->valid || c->landing != LAND_OVERBOUNCE) return qfalse;
-  if (!than->valid) return qtrue;
-  if (c->certain != than->certain) return c->certain;
-  return c->apex > than->apex + .01f;
+  if (ps->velocity[0] || ps->velocity[1]) return qtrue;
+  usercmd_t c;
+  return trap_GetUserCmd(trap_GetCurrentCmdNumber(), &c) && (c.forwardmove || c.rightmove);
 }
 
 // Search every jump slot from `min_frames` frames ahead on: the state the player will be in there, the delays
-// that line up from there, and (up to max_nudge) the pitch. *slot receives the slot to jump in.
+// that line up from there, and (up to max_nudge) the view. *slot receives the slot to jump in.
 static candidate_t plan_search(
   playerState_t const* ps,
   int32_t              max_nudge,
@@ -1069,12 +1244,8 @@ static candidate_t plan_search(
   qboolean const fixed = cvar_getInteger("pmove_fixed") != 0;
   predict_cmd_times();
   extrapolate_ground(ps);
-  int32_t const now_slot = slot_of(latest_cmd_time());
-  qboolean      moving   = ps->velocity[0] || ps->velocity[1];
-  {
-    usercmd_t c;
-    if (trap_GetUserCmd(trap_GetCurrentCmdNumber(), &c) && (c.forwardmove || c.rightmove)) moving = qtrue;
-  }
+  int32_t const  now_slot = slot_of(latest_cmd_time());
+  qboolean const moving   = is_moving(ps);
 
   for (int32_t f = min_frames; f < min_frames + RJ_MAX_WAIT; ++f)
   {
@@ -1090,8 +1261,9 @@ static candidate_t plan_search(
 
     capture_state(ps, &ground[steps], hold);
     w.reachable = mask;
-    candidate_t       p;
-    candidate_t const c = search(max_nudge, &p);
+    candidate_t p;
+    // a yaw that changes while the player walks would change where he walks: only the pitch then
+    candidate_t const c = search(max_nudge, !moving, &p);
     if (better(&c, &best))
     {
       best  = c;
@@ -1108,17 +1280,116 @@ static candidate_t plan_search(
   return best;
 }
 
+//
+// the floor meant, and the aim that reaches it
+//
+
+static void find_target(playerState_t const* ps)
+{
+  vec3_t  eye, forward, end;
+  trace_t tr;
+  VectorCopy(ps->origin, eye);
+  eye[2] += (float)ps->viewheight;
+  AngleVectors(ps->viewangles, forward, NULL, NULL);
+  VectorMA(eye, 16384, forward, end);
+  trap_CM_BoxTrace(&tr, eye, end, NULL, NULL, 0, MASK_PLAYERSOLID);
+
+  aimed.other   = qfalse;
+  aimed.stand_z = ps->origin[2];
+  VectorCopy(ps->origin, aimed.point);
+  aimed.point[2] += player_mins[2];
+  if (tr.fraction == 1.f || tr.plane.normal[2] < .999f)
+  {
+    out("^3[jsob] the crosshair isn't on a flat floor: taking the floor you stand on\n");
+    return;
+  }
+
+  // origin of a player standing where the crosshair is: a point trace ends 0.125 above the floor and so does
+  // a box, whose origin is 24 above its bottom; a box dropped there says it exactly, where one fits
+  VectorCopy(tr.endpos, aimed.point);
+  float stand = tr.endpos[2] - player_mins[2];
+  {
+    vec3_t const maxs = { 15, 15, (ps->pm_flags & PMF_DUCKED) ? 16 : 32 };
+    vec3_t       from, to;
+    trace_t      box;
+    VectorCopy(tr.endpos, from);
+    VectorCopy(tr.endpos, to);
+    from[2] += 40;
+    to[2] -= 8;
+    trap_CM_BoxTrace(&box, from, to, player_mins, maxs, 0, MASK_PLAYERSOLID);
+    if (!box.startsolid && box.fraction < 1.f && box.plane.normal[2] > .999f) stand = box.endpos[2];
+  }
+  aimed.stand_z = stand;
+  aimed.other   = fabsf(stand - ps->origin[2]) > 1.f;
+}
+
+// The view the search starts from, as angle units to turn by. Returns qfalse when no shot lands on the floor
+// meant.
+static qboolean coarse_aim(playerState_t const* ps, int32_t hold, int32_t* turn_pitch, int32_t* turn_yaw)
+{
+  float const   to_units = 65536.f / 360.f;
+  float const   down     = RJ_PITCH_LIMIT - RJ_AIM_MARGIN;
+  int32_t const straight = (int32_t)((down - ps->viewangles[PITCH]) * to_units);
+  *turn_pitch            = straight;
+  *turn_yaw              = 0;
+  if (!aimed.other) return qtrue; // the highest jump is straight down
+
+  // where the jump will start, near enough: a few slots on
+  extrapolate_ground(ps);
+  capture_state(ps, &ground[num_ground > 3 ? 3 : num_ground - 1], hold);
+  w.reachable = ~0u;
+
+  // looking away from the target, so that the blast in front of the player pushes him toward it
+  float const   away      = RAD2DEG(atan2f(ps->origin[1] - aimed.point[1], ps->origin[0] - aimed.point[0]));
+  int32_t const away_turn = (int16_t)(int32_t)((away - ps->viewangles[YAW]) * to_units);
+  int32_t const yaws[2]   = { 0, away_turn };
+  int32_t const delay     = delay_max() < 2 ? 1 : 2;
+
+  for (int32_t y = 0; y < 2; ++y)
+  {
+    candidate_t best;
+    memset(&best, 0, sizeof(best));
+    // coarse first, then once more around the best at a quarter of the step
+    float from = down, to = RJ_COARSE_MIN, step = RJ_COARSE_STEP;
+    for (int32_t pass = 0; pass < 2; ++pass)
+    {
+      for (float pitch = from; pitch >= to; pitch -= step)
+      {
+        if (pitch > down) continue;
+        int32_t const     nudge = (int32_t)((pitch - ps->viewangles[PITCH]) * to_units);
+        candidate_t const c     = evaluate(delay, nudge, yaws[y], qtrue);
+        if (!c.valid || (c.landing != LAND_NORMAL && c.landing != LAND_OVERBOUNCE) || !on_target(c.land[2])) continue;
+        if (!best.valid || c.land_speed > best.land_speed) best = c;
+      }
+      if (!best.valid) break;
+      float const centre = ps->viewangles[PITCH] + (float)best.nudge / to_units;
+      from               = centre + RJ_COARSE_STEP;
+      to                 = centre - RJ_COARSE_STEP;
+      step               = RJ_COARSE_STEP * .25f;
+    }
+    if (best.valid)
+    {
+      *turn_pitch = best.nudge;
+      *turn_yaw   = best.nudge_yaw;
+      if (rj_debug.integer) describe(y ? "aim, looking away from the floor meant" : "aim, yaw left alone", &best);
+      return qtrue;
+    }
+  }
+  return qfalse;
+}
+
+// The key went down: fix the floor meant and turn the view to the aim. The search follows once the view is there
+// (plan_from_view), from the state the player is in by then.
 static void start(playerState_t const* ps)
 {
-  int32_t const max_nudge = (int32_t)(rj_nudge.value * (65536.f / 360.f));
-  int32_t const hold      = roll_jump_hold();
-
   log_begin();
   if (cvar_getInteger("com_maxfps") != 125)
     tell(vaf(
-      "^3[rjob] ^1com_maxfps is %i^3: with anything but 125 the server sometimes runs two of your usercmds before the "
-      "rocket explodes, and the blast then comes one usercmd late\n",
+      "^3[jsob] ^1com_maxfps is %i^3: with anything but 125 the server sometimes runs two of your usercmds before the "
+      "missile explodes, and the blast then comes one usercmd late\n",
       cvar_getInteger("com_maxfps")));
+  plan_jump_hold     = roll_jump_hold();
+  int32_t const hold = plan_jump_hold;
   log_write(vaf(
     "\n==== use at cg.time %i, map %s ====\n  origin %.3f %.3f %.3f  velocity %.2f %.2f %.2f  view %.4f %.4f  delta_angles %i %i\n"
     "  weapon %i weaponTime %i ground %i gravity %i speed %i pm_flags %i  jump hold %i cmds\n"
@@ -1152,6 +1423,40 @@ static void start(playerState_t const* ps)
     cvar_getInteger("sv_fps"),
     cvar_getInteger("com_maxfps")));
 
+  home_yaw = ps->viewangles[YAW];
+  find_target(ps);
+  log_write(vaf(
+    "  floor meant: %s, crosshair at %.1f %.1f %.1f, standing height %.3f (own %.3f)\n",
+    aimed.other ? "another one" : "the one stood on",
+    aimed.point[0],
+    aimed.point[1],
+    aimed.point[2],
+    aimed.stand_z,
+    ps->origin[2]));
+
+  int32_t turn_pitch, turn_yaw;
+  if (!coarse_aim(ps, hold, &turn_pitch, &turn_yaw))
+  {
+    tell("^3[jsob] nothing done: no jump with this weapon lands on the floor under the crosshair from here\n");
+    return;
+  }
+  out(vaf(
+    "^3[jsob] aim for %s: turning the view by pitch %+.2f yaw %+.2f deg\n",
+    aimed.other ? "the floor under the crosshair" : "the floor you stand on",
+    (float)turn_pitch * (360.f / 65536.f),
+    (float)turn_yaw * (360.f / 65536.f)));
+  turn_view(turn_pitch, turn_yaw);
+  state      = RJ_AIMING;
+  state_time = cg.time;
+}
+
+// The view is at the aim: search around it for the overbounce and arm the jump. Returns qfalse if there is no
+// jump to do at all.
+static qboolean plan_from_view(playerState_t const* ps)
+{
+  int32_t const max_nudge = (int32_t)(rj_nudge.value * (65536.f / 360.f));
+  int32_t const hold      = plan_jump_hold;
+
   // a nudged view needs a frame to reach the usercmds and one more to be read back
   int32_t const t0 = trap_Milliseconds();
   int32_t       slot, plain_slot;
@@ -1163,7 +1468,7 @@ static void start(playerState_t const* ps)
   if (rj_debug.integer)
   {
     out(vaf(
-      "^3[rjob] planned in %i ms: %i walk slots foreseen, usercmd step period %i (pmove_fixed %i, g_synchronousClients %i, "
+      "^3[jsob] planned in %i ms: %i walk slots foreseen, usercmd step period %i (pmove_fixed %i, g_synchronousClients %i, "
       "velocity %.0f %.0f, holding %i %i)\n",
       t1 - t0,
       num_ground - 1,
@@ -1181,12 +1486,11 @@ static void start(playerState_t const* ps)
   {
     if (!plain.valid)
     {
-      tell("^3[rjob] nothing done: no rocket jump possible from here (rocket wouldn't land within the blast radius)\n");
-      return;
+      tell("^3[jsob] nothing done: the shot wouldn't land within its blast radius of you\n");
+      return qfalse;
     }
-    tell(vaf(
-      "^3[rjob] no overbounce reachable from here (delays 1..%i, pitch +-%.2f deg): defaulting to the best rocket "
-      "jump possible\n",
+    out(vaf(
+      "^3[jsob] no overbounce reachable from here (delays 1..%i, view +-%.2f deg): doing the best plain jump\n",
       delay_max(),
       rj_nudge.value));
     best = plain;
@@ -1195,18 +1499,20 @@ static void start(playerState_t const* ps)
   else if (rj_debug.integer)
   {
     describe("chosen", &best);
-    if (plain.valid)
-      out(vaf("^3[rjob] apex against the best plain jump at the exact view: %+.1f\n", best.apex - plain.apex));
+    if (plain.valid) out(vaf("^3[jsob] apex against the plain jump at the aim: %+.1f\n", best.apex - plain.apex));
   }
 
-  wanted_pitch   = ps->viewangles[PITCH] + (float)best.nudge * (360.f / 65536.f);
-  plan           = best;
-  plan_slot      = slot;
-  plan_jump_hold = hold;
+  wanted_pitch = ps->viewangles[PITCH] + (float)best.nudge * (360.f / 65536.f);
+  wanted_yaw   = AngleNormalize180(ps->viewangles[YAW] + (float)best.nudge_yaw * (360.f / 65536.f));
+  plan         = best;
+  plan_slot    = slot;
   log_write(vaf("  jump planned for slot %i (latest usercmd slot %i)\n", slot, slot_of(latest_cmd_time())));
-  if (best.nudge) turn_pitch(best.nudge);
+  fine[PITCH] += best.nudge;
+  fine[YAW] += best.nudge_yaw;
+  turn_view(best.nudge, best.nudge_yaw);
   state      = RJ_ARMED;
   state_time = cg.time;
+  return qtrue;
 }
 
 // Usercmd index (jump = 0) of a server command time.
@@ -1278,7 +1584,7 @@ static void track(void)
     {
       view_changed = qtrue;
       out(vaf(
-        "^3[rjob] ^1the view moved between the jump and the shot^3: pitch %+.3f yaw %+.3f deg\n",
+        "^3[jsob] ^1the view moved between the jump and the shot^3: pitch %+.3f yaw %+.3f deg\n",
         (float)(int16_t)(c.angles[PITCH] - track_ref.angles[PITCH]) * (360.f / 65536.f),
         (float)(int16_t)(c.angles[YAW] - track_ref.angles[YAW]) * (360.f / 65536.f)));
     }
@@ -1286,7 +1592,7 @@ static void track(void)
     {
       keys_changed = qtrue;
       out(vaf(
-        "^3[rjob] ^1movement keys changed during the jump^3: now %i %i, planned with %i %i\n",
+        "^3[jsob] ^1movement keys changed during the jump^3: now %i %i, planned with %i %i\n",
         c.forwardmove,
         c.rightmove,
         w.cmd.forwardmove,
@@ -1340,7 +1646,7 @@ static void track(void)
   {
     diverged_at = idx;
     out(vaf(
-      "^3[rjob] ^1left the predicted path at cmd %i^3 (%s the blast): predicted origin %.3f %.3f %.3f vel %.1f %.1f %.1f, server "
+      "^3[jsob] ^1left the predicted path at cmd %i^3 (%s the blast): predicted origin %.3f %.3f %.3f vel %.1f %.1f %.1f, server "
       "origin %.3f %.3f %.3f vel %.1f %.1f %.1f\n",
       idx,
       idx <= plan.explode_cmd ? "before" : "after",
@@ -1370,7 +1676,7 @@ static void report(void)
     {
       int32_t const d = (plan_fire_time - plan_jump_time) / RJ_CMD_MSEC;
       out(vaf(
-        "^3[rjob] shot went out %i pmoves after the jump (planned %i)%s\n",
+        "^3[jsob] shot went out %i pmoves after the jump (planned %i)%s\n",
         d,
         plan.delay,
         d == plan.delay ? "" : "  ^1TIMING OFF"));
@@ -1381,7 +1687,7 @@ static void report(void)
   // undo the nudge once the shot is out
   if (!restore_done && plan_fire_time && frame_counter - plan_jump_frame > plan.delay + 3)
   {
-    turn_pitch(-nudge_applied);
+    turn_home();
     restore_done = qtrue;
   }
 
@@ -1399,7 +1705,7 @@ static void report(void)
   {
     reported_fire = qtrue;
     out(vaf(
-      "^3[rjob] before the blast, cmd %i: predicted origin %.3f %.3f %.3f vz %.1f, server origin %.3f %.3f %.3f vz %.1f%s\n",
+      "^3[jsob] before the blast, cmd %i: predicted origin %.3f %.3f %.3f vz %.1f, server origin %.3f %.3f %.3f vz %.1f%s\n",
       idx,
       p->origin[0],
       p->origin[1],
@@ -1424,7 +1730,7 @@ static void report(void)
     // taken from the plan
     float const t = dv[2] != 0 ? (sp->origin[2] + 24 - plan.blast[2]) / dv[2] : 0;
     out(vaf(
-      "^3[rjob] blast seen after cmd %i (planned %i)%s: server origin %.3f %.3f %.3f, velocity change %.2f %.2f %.2f = "
+      "^3[jsob] blast seen after cmd %i (planned %i)%s: server origin %.3f %.3f %.3f, velocity change %.2f %.2f %.2f = "
       "%.1f pts (planned %i)\n",
       idx,
       plan.explode_cmd,
@@ -1438,7 +1744,7 @@ static void report(void)
       mag / RJ_KNOCKBACK_SCALE,
       plan.knockback));
     out(vaf(
-      "^3[rjob] blast point: server %.2f %.2f %.0f (worked back from the velocity change), planned %.0f %.0f %.0f, with "
+      "^3[jsob] blast point: server %.2f %.2f %.0f (worked back from the velocity change), planned %.0f %.0f %.0f, with "
       "the muzzle from the exact origin %.0f %.0f %.0f\n",
       sp->origin[0] - dv[0] * t,
       sp->origin[1] - dv[1] * t,
@@ -1455,7 +1761,7 @@ static void report(void)
       apply_blast(&after, plan.blast);
       if (Distance(after.velocity, sp->velocity) >= .05f) blast_mismatch = qtrue;
       out(vaf(
-        "^3[rjob] velocity after the blast: predicted %.2f %.2f %.2f, server %.2f %.2f %.2f%s\n",
+        "^3[jsob] velocity after the blast: predicted %.2f %.2f %.2f, server %.2f %.2f %.2f%s\n",
         after.velocity[0],
         after.velocity[1],
         after.velocity[2],
@@ -1470,7 +1776,7 @@ static void report(void)
 void init_rjob(void)
 {
   init_cvars(rj_cvars, ARRAY_LEN(rj_cvars));
-  register_button("mdd_rocketjump_overbounce", &held);
+  register_button("mdd_jumpshoot_overbounce", &held);
   state = RJ_IDLE;
 }
 
@@ -1495,17 +1801,25 @@ void run_rjob(void)
   switch (state)
   {
   case RJ_IDLE:
-    if (pressed) attempts = 0;
-    if (pressed || (retry && !turning && cg.time - state_time >= 2 * input_dt())) // a retry plans from the restored
-                                                                                  // view
+    if (pressed && view_is_home() && !turning)
     {
-      retry = qfalse;
+      attempts = 0;
       if (ready(ps, qtrue)) start(ps);
     }
-    else if (!retry && nudge_applied == 0)
+    else if (view_is_home() && !turning)
     {
       restore_look_cvars();
       log_end(); // a use that ended without a jump (nothing done, aborted)
+    }
+    break;
+
+  case RJ_AIMING:
+    // the turn has to be in the usercmds, and the predicted state has to have been made from them
+    if (turning || cg.time - state_time < 2 * input_dt()) break;
+    if (!ready(ps, qtrue) || !plan_from_view(ps))
+    {
+      turn_home();
+      state = RJ_IDLE;
     }
     break;
 
@@ -1521,19 +1835,24 @@ void run_rjob(void)
 
     if (!ready(ps, qtrue))
     {
-      turn_pitch(-nudge_applied);
+      turn_home();
       state = RJ_IDLE;
       break;
     }
 
     capture(ps, plan_jump_hold);
     predict_cmd_times();
-    if (plan.nudge)
+    if (plan.nudge || plan.nudge_yaw)
       out(vaf(
-        "^3[rjob] view after the nudge: pitch %.4f, wanted %.4f%s\n",
+        "^3[jsob] view after the nudge: pitch %.4f yaw %.4f, wanted %.4f %.4f%s\n",
         ps->viewangles[PITCH],
+        ps->viewangles[YAW],
         wanted_pitch,
-        fabsf(ps->viewangles[PITCH] - wanted_pitch) < .003f ? "" : "  ^1OFF"));
+        wanted_yaw,
+        fabsf(ps->viewangles[PITCH] - wanted_pitch) < .003f &&
+            fabsf(AngleNormalize180(ps->viewangles[YAW] - wanted_yaw)) < .003f
+          ? ""
+          : "  ^1OFF"));
 
     // delays that some usercmd will end on if the jump goes out now
     uint32_t mask = 0;
@@ -1544,32 +1863,33 @@ void run_rjob(void)
     qboolean const wanted_ob = plan.landing == LAND_OVERBOUNCE;
     candidate_t    c;
     memset(&c, 0, sizeof(c));
-    if (w.reachable & (1u << plan.delay)) c = evaluate(plan.delay, 0, ps->viewangles[PITCH]);
-    if (wanted_ob && !(c.valid && c.landing == LAND_OVERBOUNCE))
+    if (w.reachable & (1u << plan.delay)) c = evaluate(plan.delay, 0, 0, qtrue);
+    if (wanted_ob && !(c.valid && c.landing == LAND_OVERBOUNCE && on_target(c.land[2])))
     {
       // not where the plan expected (slot missed, view or movement changed): anything else from right here?
       candidate_t       p;
-      candidate_t const alt = search(0, &p);
+      candidate_t const alt = search(0, qfalse, &p);
       if (alt.valid)
       {
-        out("^3[rjob] the plan no longer holds here, but another delay overbounces from this state\n");
+        out("^3[jsob] the plan no longer holds here, but another delay overbounces from this state\n");
         c = alt;
       }
       else if (++attempts < 3)
       {
         out(vaf(
-          "^3[rjob] the plan no longer holds here (planned slot %i, next usercmd starts at %i): planning again\n",
+          "^3[jsob] the plan no longer holds here (planned slot %i, next usercmd starts at %i): planning again\n",
           plan_slot,
           first));
-        turn_pitch(-nudge_applied);
-        state      = RJ_IDLE;
-        retry      = qtrue;
-        state_time = cg.time;
+        // keep the aim, take back what the search added to it, and search again from there
+        turn_view(-fine[PITCH], -fine[YAW]);
+        fine[PITCH] = fine[YAW] = 0;
+        state                   = RJ_AIMING;
+        state_time              = cg.time;
         break;
       }
       else
       {
-        tell("^3[rjob] no overbounce after 3 tries: defaulting to the best rocket jump possible\n");
+        out("^3[jsob] no overbounce after 3 tries: doing the best plain jump\n");
         if (p.valid) c = p;
       }
     }
@@ -1577,17 +1897,18 @@ void run_rjob(void)
     {
       // a plain jump whose delay doesn't line up from here: take the best that does
       candidate_t p;
-      search(0, &p);
+      search(0, qfalse, &p);
       c = p;
     }
     if (!c.valid)
     {
-      tell("^3[rjob] nothing done: no rocket jump possible from here\n");
-      turn_pitch(-nudge_applied);
+      tell("^3[jsob] nothing done: the shot wouldn't land within its blast radius of you\n");
+      turn_home();
       state = RJ_IDLE;
       break;
     }
-    c.nudge = nudge_applied;
+    c.nudge     = applied[PITCH];
+    c.nudge_yaw = applied[YAW];
     set_plan(&c);
     if (rj_debug.integer) describe("going with", &c);
 
@@ -1615,8 +1936,8 @@ void run_rjob(void)
       if (cg.time - state_time > 500)
       {
         // the jump never showed up in a usercmd (keys blocked, console open, ...): give up cleanly
-        tell("^3[rjob] aborted: the jump was never sent\n");
-        turn_pitch(-nudge_applied);
+        tell("^3[jsob] aborted: the jump was never sent\n");
+        turn_home();
         state = RJ_IDLE;
       }
       break;
@@ -1631,7 +1952,7 @@ void run_rjob(void)
       fire               = last > slot_of(latest_cmd_time()) && last >= target; // not dropped, and it reaches the slot
       if (fire && last != target)
         out(vaf(
-          "^3[rjob] ^1the planned slot was passed over^3: the shot ends %i slots after the jump, planned %i\n",
+          "^3[jsob] ^1the planned slot was passed over^3: the shot ends %i slots after the jump, planned %i\n",
           (last - plan_jump_time) / RJ_CMD_MSEC,
           plan.delay));
     }
@@ -1669,7 +1990,7 @@ void run_rjob(void)
         qboolean const grounded = sp->groundEntityNum != ENTITYNUM_NONE && sp->velocity[2] < -RJ_OB_MIN_SPEED;
         if (rj_debug.integer)
           out(vaf(
-            "^3[rjob] landed by cmd %i: fell at %.0f ups (vz %.0f), now %.0f ups (vz %.0f) -> %s (predicted %s at cmd %i)\n",
+            "^3[jsob] landed by cmd %i: fell at %.0f ups (vz %.0f), now %.0f ups (vz %.0f) -> %s (predicted %s at cmd %i)\n",
             idx,
             fall_speed,
             fall_vz,
@@ -1690,8 +2011,8 @@ void run_rjob(void)
           if (keys_changed) append(why, sizeof(why), " movement keys changed;");
           if (diverged_at >= 0) append(why, sizeof(why), vaf(" path left the prediction at cmd %i;", diverged_at));
           if (!why[0] && !ob)
-            append(why, sizeof(why), " everything matched until the landing itself (landing model) - see rjob.log;");
-          out(vaf("^3[rjob] RESULT: %s%s%s\n", ob ? "^2OVERBOUNCE^3" : "^1no overbounce^3", why[0] ? " -" : "", why));
+            append(why, sizeof(why), " everything matched until the landing itself (landing model) - see jsob.log;");
+          out(vaf("^3[jsob] RESULT: %s%s%s\n", ob ? "^2OVERBOUNCE^3" : "^1no overbounce^3", why[0] ? " -" : "", why));
         }
       }
       else if (sp->groundEntityNum == ENTITYNUM_NONE && sp->velocity[2] < 0)
@@ -1700,17 +2021,17 @@ void run_rjob(void)
         fall_vz    = sp->velocity[2];
       }
     }
-    if ((reported_landing || cg.time - state_time > 20000) && restore_done && nudge_applied == 0)
+    if ((reported_landing || cg.time - state_time > 20000) && restore_done && view_is_home())
     {
       restore_look_cvars();
-      if (!reported_landing) out("^3[rjob] RESULT: ^1no landing seen within 20 s^3\n");
+      if (!reported_landing) out("^3[jsob] RESULT: ^1no landing seen within 20 s^3\n");
       log_end();
       state    = RJ_IDLE;
       attempts = 0;
     }
     else if (cg.time - state_time > 20000)
     {
-      turn_pitch(-nudge_applied);
+      turn_home();
       restore_done = qtrue;
     }
     break;

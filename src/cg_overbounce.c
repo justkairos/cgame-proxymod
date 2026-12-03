@@ -14,10 +14,15 @@
   We detect "pending" from the predicted player state (grounded, a negative z velocity that still
   decreased by gravity since last frame - a normal or slope landing always raises it), wait until the
   velocity changes (cmd2 ran) and tap jump so it lands in cmd3.
+
+  +mdd_overbounce_shoot fires the weapon at that moment instead of jumping, +mdd_overbounce_jumpshoot jumps
+  and fires once the jump has been seen (the shot is never in the usercmd of the jump).
   ==============================
 */
 #include "cg_overbounce.h"
 
+#include "bg_local.h"
+#include "bg_pmove.h"
 #include "cg_cvar.h"
 #include "cg_input.h"
 #include "cg_local.h"
@@ -39,6 +44,7 @@
 // the fall the longer. The jump key is pressed during the hop and held until the landing jumps.
 #define OB_REGROUND_MARGIN 250  // ms on top of the computed hop time
 #define OB_REGROUND_MAX    5000 // ms
+#define OB_SHOT_MAX_WAIT   300  // ms the shot may wait for the weapon to come ready
 
 // +mdd_overbounce_zwob: the forwardmove it asks for. Above this the air acceleration of one pmove
 // (frametime * 320 / 127 * forwardmove) no longer rounds away and the player would drift during the fall.
@@ -47,14 +53,18 @@
 static vmCvar_t overbounce_debug;
 static vmCvar_t overbounce_min_fall;
 static vmCvar_t zwob_strength;
+static vmCvar_t zero_fast;
 
 static cvarTable_t overbounce_cvars[] = {
   { &overbounce_debug, "mdd_overbounce_debug", "0", CVAR_ARCHIVE_ND },
   { &overbounce_min_fall, "mdd_overbounce_min_fall", "20", CVAR_ARCHIVE_ND },
   { &zwob_strength, "mdd_overbounce_zwob_strength", "2", CVAR_ARCHIVE_ND },
+  { &zero_fast, "mdd_overbounce_zero_fast", "1", CVAR_ARCHIVE_ND },
 };
 
 static qboolean held_overbounce_jump;
+static qboolean held_overbounce_shoot;
+static qboolean held_overbounce_jumpshoot;
 static qboolean held_overbounce_zero;
 static qboolean held_zwob;
 
@@ -68,38 +78,76 @@ static int32_t  pending_time;
 static qboolean await_ground; // OB speed obtained but hopping (see OB_REGROUND_MARGIN): jump on the landing
 static int32_t  await_time;
 static int32_t  await_timeout;
+static qboolean shoot_on_jump; // +mdd_overbounce_jumpshoot: fire as soon as the jump that was pressed is seen
+static int32_t  shoot_on_jump_until;
 
 void init_overbounce(void)
 {
   init_cvars(overbounce_cvars, ARRAY_LEN(overbounce_cvars));
   register_button("mdd_overbounce_jump", &held_overbounce_jump);
+  register_button("mdd_overbounce_shoot", &held_overbounce_shoot);
+  register_button("mdd_overbounce_jumpshoot", &held_overbounce_jumpshoot);
   register_button("mdd_overbounce_zero", &held_overbounce_zero);
   register_button("mdd_overbounce_zwob", &held_zwob);
 
-  prev_ground  = ENTITYNUM_NONE;
-  prev_vz      = 0;
-  prev_h       = 0;
-  prev_speed   = 0;
-  pending      = qfalse;
-  await_ground = qfalse;
+  prev_ground   = ENTITYNUM_NONE;
+  prev_vz       = 0;
+  prev_h        = 0;
+  prev_speed    = 0;
+  pending       = qfalse;
+  await_ground  = qfalse;
+  shoot_on_jump = qfalse;
+}
+
+// one of the buttons that jump with the overbounce / that fire with it
+static qboolean want_jump(void)
+{
+  return held_overbounce_jump || held_overbounce_jumpshoot;
+}
+
+static qboolean want_shoot(void)
+{
+  return held_overbounce_shoot || held_overbounce_jumpshoot;
 }
 
 qboolean overbounce_jump_held(void)
 {
-  return held_overbounce_jump;
+  return want_jump();
 }
 
 qboolean overbounce_jump_pending(void)
 {
-  return held_overbounce_jump && (pending || await_ground);
+  return want_jump() && (pending || await_ground);
 }
 
-// The overbounce has happened (the velocity is converted): jump with it as soon as the engine allows.
+// Fire the held weapon, `delay` ms from now at the earliest and not before it is ready.
+static void shoot(playerState_t const* ps, int32_t delay, char const* when)
+{
+  if (ps->weaponTime > OB_SHOT_MAX_WAIT)
+  {
+    if (overbounce_debug.integer)
+      trap_Print(vaf("^3[overbounce] no shot %s: the weapon needs another %i ms\n", when, ps->weaponTime));
+    return;
+  }
+  if (ps->weaponTime > delay) delay = ps->weaponTime;
+  if (delay > 0)
+    tap_key_at(K_ATTACK, delay, 0);
+  else
+    tap_key(K_ATTACK);
+  if (overbounce_debug.integer)
+    trap_Print(vaf("^3[overbounce] shot %s at %i, +attack in %i ms\n", when, cg.time, delay));
+}
+
+// The overbounce has happened (the velocity is converted): jump with it as soon as the engine allows, and / or
+// fire, depending on the buttons held.
 static void jump_with_ob(playerState_t const* ps, qboolean on_ground, char const* how)
 {
-  if (!held_overbounce_jump)
+  if (!want_jump())
   {
-    if (overbounce_debug.integer) trap_Print(vaf("^3[overbounce] OB at %i (%s), key not held\n", cg.time, how));
+    if (want_shoot())
+      shoot(ps, 0, "with the overbounce");
+    else if (overbounce_debug.integer)
+      trap_Print(vaf("^3[overbounce] OB at %i (%s), key not held\n", cg.time, how));
     return;
   }
   int32_t timeout = OB_JUMP_TIMEOUT;
@@ -114,7 +162,15 @@ static void jump_with_ob(playerState_t const* ps, qboolean on_ground, char const
     await_time    = cg.time;
     await_timeout = timeout;
   }
-  if (!key_is_held(K_MOVEUP) && jump_was_released()) tap_jump_latched(input_stagger(), timeout);
+  if (!key_is_held(K_MOVEUP) && jump_was_released())
+  {
+    tap_jump_latched(input_stagger(), timeout);
+    if (want_shoot() && jump_latched())
+    {
+      shoot_on_jump       = qtrue;
+      shoot_on_jump_until = cg.time + timeout;
+    }
+  }
   if (overbounce_debug.integer)
   {
     char where[64];
@@ -133,6 +189,229 @@ static void jump_with_ob(playerState_t const* ps, qboolean on_ground, char const
       where,
       jump_latched() ? "pressed" : "NOT pressed (jump key already down)"));
   }
+}
+
+/*
+=================
+zero_choose
+
+mdd_overbounce_zero_fast: pick the keys by trying them. One pmove of every key combination is computed the way
+PM_AirMove does it (PM_CmdScale, PM_Accelerate, the velocity snap) and
+
+  - far from 0 the combination that leaves the least speed is taken. On VQ3 that is whichever of the eight
+    directions lies closest to straight against the velocity (2.56 ups a pmove at best, that is the engine's
+    limit); on CPM it is very often a strafe key alone, which brakes at 16.8 ups a pmove where back / forward
+    only manage 6.4;
+  - close to 0 the shortest sequence of usercmds that ends on exactly (0, 0) is searched, over running, walking
+    and ducking, and its first step is taken. With pmove_fixed a usercmd runs no, one or two pmoves, and which
+    is known ahead (input_predict_pmoves): a step that is right for one pmove overshoots when two are run.
+
+Every frame decides anew from the velocity it finds, so a model that is slightly off costs a frame, not the
+result.
+=================
+*/
+typedef struct
+{
+  int8_t   f, r; // -1, 0, 1: back / forward, left / right
+  qboolean walk, duck;
+} zero_option_t;
+
+#define ZERO_NEAR   8  // speed below which the exact sequence is searched
+#define ZERO_GRID   12 // velocities up to this, per axis, take part in that search
+#define ZERO_DEPTH  10 // usercmds a sequence may take
+#define ZERO_SIDE   (2 * ZERO_GRID + 1)
+#define ZERO_STATES (ZERO_SIDE * ZERO_SIDE)
+
+static zero_option_t const zero_options[] = {
+  // running first: among sequences of equal length the one found first wins, and it should not duck or walk
+  // without need
+  { 1, 0, 0, 0 },  { -1, 0, 0, 0 },  { 0, 1, 0, 0 },  { 0, -1, 0, 0 },  { 1, 1, 0, 0 },  { 1, -1, 0, 0 },
+  { -1, 1, 0, 0 }, { -1, -1, 0, 0 }, { 1, 0, 1, 0 },  { -1, 0, 1, 0 },  { 0, 1, 1, 0 },  { 0, -1, 1, 0 },
+  { 1, 1, 1, 0 },  { 1, -1, 1, 0 },  { -1, 1, 1, 0 }, { -1, -1, 1, 0 }, { 1, 0, 0, 1 },  { -1, 0, 0, 1 },
+  { 0, 1, 0, 1 },  { 0, -1, 0, 1 },  { 1, 1, 0, 1 },  { 1, -1, 0, 1 },  { -1, 1, 0, 1 }, { -1, -1, 0, 1 },
+  { 1, 0, 1, 1 },  { -1, 0, 1, 1 },  { 0, 1, 1, 1 },  { 0, -1, 1, 1 },  { 1, 1, 1, 1 },  { 1, -1, 1, 1 },
+  { -1, 1, 1, 1 }, { -1, -1, 1, 1 },
+};
+#define ZERO_OPTIONS     ((int32_t)ARRAY_LEN(zero_options))
+#define ZERO_RUN_OPTIONS 8
+
+// velocity after one airborne pmove with these keys
+static void zero_step(
+  playerState_t const* ps,
+  vec2_t const         v,
+  zero_option_t const* o,
+  vec2_t const         forward,
+  vec2_t const         right,
+  qboolean             cpm,
+  vec2_t               out)
+{
+  int32_t const move = o->walk ? 64 : 127;
+  usercmd_t     cmd;
+  memset(&cmd, 0, sizeof(cmd));
+  cmd.forwardmove = (signed char)(o->f * move);
+  cmd.rightmove   = (signed char)(o->r * move);
+  cmd.upmove      = (signed char)(o->duck ? -move : 0);
+
+  vec2_t wishdir = { forward[0] * cmd.forwardmove + right[0] * cmd.rightmove,
+                     forward[1] * cmd.forwardmove + right[1] * cmd.rightmove };
+  float  len     = VectorLength2(wishdir);
+  out[0]         = v[0];
+  out[1]         = v[1];
+  if (len <= 0) return;
+  wishdir[0] /= len;
+  wishdir[1] /= len;
+  float wishspeed = len * PM_CmdScale(ps, &cmd);
+
+  float       accel   = pm_airaccelerate;
+  float const current = v[0] * wishdir[0] + v[1] * wishdir[1];
+  if (cpm)
+  {
+    if (!cmd.forwardmove)
+    {
+      // a strafe key alone: capped wishspeed, large acceleration
+      if (wishspeed > cpm_airwishspeed) wishspeed = cpm_airwishspeed;
+      accel = cpm_airstrafeaccelerate;
+    }
+    else if (current < 0)
+    {
+      accel = cpm_airstopaccelerate;
+    }
+  }
+
+  float const addspeed = wishspeed - current;
+  if (addspeed > 0)
+  {
+    float accelspeed = accel * pm_frametime * wishspeed;
+    if (accelspeed > addspeed) accelspeed = addspeed;
+    out[0] += accelspeed * wishdir[0];
+    out[1] += accelspeed * wishdir[1];
+  }
+  out[0] = rintf(out[0]); // trap_SnapVector
+  out[1] = rintf(out[1]);
+}
+
+// Where one pmove of every option takes every velocity near 0, for the view and physics it was built for:
+// the search below then only looks things up. -1: out of the grid.
+static int16_t  zero_table[ZERO_STATES][32];
+static float    zero_table_yaw;
+static int32_t  zero_table_speed;
+static qboolean zero_table_cpm, zero_table_valid;
+
+static void zero_build_table(playerState_t const* ps, vec2_t const forward, vec2_t const right, qboolean cpm)
+{
+  if (
+    zero_table_valid && zero_table_yaw == ps->viewangles[YAW] && zero_table_speed == ps->speed && zero_table_cpm == cpm)
+    return;
+  for (int32_t state = 0; state < ZERO_STATES; ++state)
+  {
+    vec2_t const from = { (float)(state % ZERO_SIDE - ZERO_GRID), (float)(state / ZERO_SIDE - ZERO_GRID) };
+    for (int32_t i = 0; i < ZERO_OPTIONS; ++i)
+    {
+      vec2_t to;
+      zero_step(ps, from, &zero_options[i], forward, right, cpm, to);
+      zero_table[state][i] = fabsf(to[0]) > ZERO_GRID || fabsf(to[1]) > ZERO_GRID
+                               ? -1
+                               : (int16_t)(((int32_t)to[1] + ZERO_GRID) * ZERO_SIDE + (int32_t)to[0] + ZERO_GRID);
+    }
+  }
+  zero_table_yaw   = ps->viewangles[YAW];
+  zero_table_speed = ps->speed;
+  zero_table_cpm   = cpm;
+  zero_table_valid = qtrue;
+}
+
+typedef enum
+{
+  ZERO_NONE, // nothing found that helps
+  ZERO_KEEP, // whatever is held now is as good as anything: the next usercmd runs no pmove
+  ZERO_SET,
+} zero_choice_t;
+
+static zero_choice_t zero_choose(
+  playerState_t const* ps,
+  vec2_t const         v,
+  vec2_t const         forward,
+  vec2_t const         right,
+  qboolean             cpm,
+  zero_option_t*       choice)
+{
+  float const speed = VectorLength2(v);
+
+  // pmoves each upcoming usercmd will run, the one made from this frame's input first
+  int32_t pmoves[ZERO_DEPTH];
+  input_predict_pmoves(pmoves, ZERO_DEPTH);
+  if (pmoves[0] == 0) return ZERO_KEEP;
+
+  if (speed < ZERO_NEAR)
+  {
+    zero_build_table(ps, forward, right, cpm);
+
+    // layer by layer over the usercmds: first[] is the option the way to a state started with
+    static int8_t  first_a[ZERO_STATES], first_b[ZERO_STATES];
+    static int16_t list_a[ZERO_STATES], list_b[ZERO_STATES];
+    int8_t *       first = first_a, *first_next = first_b;
+    int16_t *      list = list_a, *list_next = list_b;
+    int32_t        count = 0;
+    int32_t const  start = ((int32_t)rintf(v[1]) + ZERO_GRID) * ZERO_SIDE + (int32_t)rintf(v[0]) + ZERO_GRID;
+    int32_t const  goal  = ZERO_GRID * ZERO_SIDE + ZERO_GRID;
+    memset(first, -1, ZERO_STATES);
+    first[start]  = 127; // no option yet
+    list[count++] = (int16_t)start;
+
+    for (int32_t depth = 0; depth < ZERO_DEPTH && count > 0; ++depth)
+    {
+      if (pmoves[depth] == 0) continue; // a usercmd that is dropped changes nothing
+      int32_t count_next = 0;
+      memset(first_next, -1, ZERO_STATES);
+      for (int32_t n = 0; n < count; ++n)
+      {
+        int32_t const state = list[n];
+        for (int32_t i = 0; i < ZERO_OPTIONS; ++i)
+        {
+          int32_t next = state;
+          for (int32_t k = 0; k < pmoves[depth] && next >= 0; ++k) next = zero_table[next][i];
+          if (next < 0 || first_next[next] != -1) continue;
+          first_next[next] = first[state] == 127 ? (int8_t)i : first[state];
+          if (next == goal)
+          {
+            *choice = zero_options[first_next[next]];
+            return ZERO_SET;
+          }
+          list_next[count_next++] = (int16_t)next;
+        }
+      }
+      int8_t* const  f = first;
+      int16_t* const l = list;
+      first            = first_next;
+      first_next       = f;
+      list             = list_next;
+      list_next        = l;
+      count            = count_next;
+    }
+    // no sequence within reach: fall through and at least get slower
+  }
+
+  // least speed after this usercmd; close to 0 walking and ducking may do better than running
+  int32_t const count = speed < ZERO_NEAR ? ZERO_OPTIONS : ZERO_RUN_OPTIONS;
+  float         best  = speed;
+  qboolean      found = qfalse;
+  for (int32_t i = 0; i < count; ++i)
+  {
+    vec2_t to = { v[0], v[1] };
+    for (int32_t k = 0; k < pmoves[0]; ++k)
+    {
+      vec2_t const from = { to[0], to[1] };
+      zero_step(ps, from, &zero_options[i], forward, right, cpm, to);
+    }
+    float const after = VectorLength2(to);
+    if (after < best - .001f)
+    {
+      best    = after;
+      *choice = zero_options[i];
+      found   = qtrue;
+    }
+  }
+  return found ? ZERO_SET : ZERO_NONE;
 }
 
 /*
@@ -177,8 +456,26 @@ static void zero_horizontal(playerState_t const* ps)
   float const  yaw     = DEG2RAD(ps->viewangles[YAW]);
   vec2_t const forward = { cosf(yaw), sinf(yaw) };
   vec2_t const right   = { sinf(yaw), -cosf(yaw) };
-  float const  df      = -(v[0] * forward[0] + v[1] * forward[1]) / speed;
-  float const  dr      = -(v[0] * right[0] + v[1] * right[1]) / speed;
+
+  if (zero_fast.integer)
+  {
+    zero_option_t       o;
+    zero_choice_t const c = zero_choose(ps, v, forward, right, cpm, &o);
+    if (c == ZERO_KEEP) return;
+    if (c == ZERO_SET)
+    {
+      set_key(K_FORWARD, o.f > 0);
+      set_key(K_BACK, o.f < 0);
+      set_key(K_MOVERIGHT, o.r > 0);
+      set_key(K_MOVELEFT, o.r < 0);
+      set_key(K_SPEED, o.walk == (cvar_getInteger("cl_run") != 0)); // CL_KeyMove: walking = !(in_speed ^ cl_run)
+      set_key(K_MOVEDOWN, o.duck);
+      return;
+    }
+    // nothing better than doing nothing was found: the careful rules below
+  }
+  float const df = -(v[0] * forward[0] + v[1] * forward[1]) / speed;
+  float const dr = -(v[0] * right[0] + v[1] * right[1]) / speed;
 
   // 8-way quantization (sin 22.5 deg)
   qboolean f = df > .3827f, b = df < -.3827f, r = dr > .3827f, l = dr < -.3827f;
@@ -425,6 +722,20 @@ void run_overbounce(void)
       prev_speed,
       speed));
 
+  if (shoot_on_jump)
+  {
+    // PM_CheckJump sets PMF_JUMP_HELD in the pmove that jumps: the shot follows the jump, never shares its usercmd
+    if (inactive || !want_shoot() || cg.time > shoot_on_jump_until)
+    {
+      shoot_on_jump = qfalse;
+    }
+    else if (!jump_was_released())
+    {
+      shoot_on_jump = qfalse;
+      shoot(ps, 0, "after the jump");
+    }
+  }
+
   if (inactive)
   {
     pending      = qfalse;
@@ -447,7 +758,7 @@ void run_overbounce(void)
   {
     // the key was pressed during the hop; this only tracks it for autojump and the debug output
     qboolean const jumped = !jump_was_released();
-    if (jumped || !held_overbounce_jump || cg.time - await_time > await_timeout)
+    if (jumped || !want_jump() || cg.time - await_time > await_timeout)
     {
       await_ground = qfalse;
       if (!jumped) release_jump();

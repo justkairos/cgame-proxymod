@@ -5,7 +5,7 @@ PROXYMOD: mdd (kairos' freestyle tools)
 1. Information
 2. Grenade tools
 3. Jump and rocket tools
-4. Rocket jump overbounce
+4. Jump-shot overbounce
 5. Overbounce and jumping
 6. Input replay
 7. Input timing
@@ -52,20 +52,23 @@ mdd_rocketsync_jump_lead                     Extra lead for the rocket-sync jump
 mdd_rocketstack_offset                       Shifts the rocket-stack firing moment.
 mdd_rocket_debug                             Console output for jumpshoot, rocketsync and rocketstack.
 
--------------------------
-4. Rocket jump overbounce
--------------------------
-+mdd_rocketjump_overbounce                   One rocket jump at your current view, chosen so that you land on an overbounce.
-mdd_rocketjump_overbounce_nudge              Largest pitch change allowed right before the shot.
-mdd_rocketjump_overbounce_delay_max          Longest jump-to-shot delay tried, in pmove slots.
-mdd_rocketjump_overbounce_explode_offset     Calibration: shifts which usercmd the blast is assumed to follow for far-landing rockets.
-mdd_rocketjump_overbounce_debug              Console checks, RESULT line and rjob.log for every use.
+-----------------------
+4. Jump-shot overbounce
+-----------------------
++mdd_jumpshoot_overbounce                    One jump + shot that lands as an overbounce on the floor under your crosshair.
+mdd_jumpshoot_overbounce_nudge               How far from the ideal aim the search for an overbounce may go.
+mdd_jumpshoot_overbounce_delay_max           Longest jump-to-shot delay tried, in pmove slots.
+mdd_jumpshoot_overbounce_explode_offset      Calibration: shifts which usercmd the blast is assumed to follow for far-landing missiles.
+mdd_jumpshoot_overbounce_debug               Console checks, RESULT line and jsob.log for every use.
 
 -------------------------
 5. Overbounce and jumping
 -------------------------
 +mdd_overbounce_jump                         Jumps on the first usercmd after an overbounce landing gave you its speed.
++mdd_overbounce_shoot                        Fires your weapon the moment an overbounce landing has given you its speed, without jumping.
++mdd_overbounce_jumpshoot                    Jumps with an overbounce and fires right after the jump: a jump-shot out of the overbounce.
 +mdd_overbounce_zero                         Brings your horizontal velocity to exactly 0 in the air, for a vertical overbounce.
+mdd_overbounce_zero_fast                     How +mdd_overbounce_zero picks its keys: 1 tries every combination, 0 is the earlier fixed rules.
 mdd_overbounce_debug                         Console output for the overbounce buttons.
 +mdd_overbounce_zwob                         Diagonal overbounce out of a fall: launches you up and forward at the full fall speed.
 mdd_overbounce_zwob_strength                 The forwardmove +mdd_overbounce_zwob puts into the overbounce: lower launches steeper.

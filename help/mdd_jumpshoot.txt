@@ -57,6 +57,6 @@ mdd_jumpshoot_debug 1
 -----------
 6. See also
 -----------
-mdd_jumpshoot_pad_delay, mdd_jumpshoot_debug, mdd_input_stagger_min, +mdd_rocketjump_overbounce
+mdd_jumpshoot_pad_delay, mdd_jumpshoot_debug, mdd_input_stagger_min, +mdd_jumpshoot_overbounce
 mdd_help mdd for the overview.
 
