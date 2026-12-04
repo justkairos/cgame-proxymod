@@ -2,13 +2,13 @@
   Draws the player's predicted future trajectory as a series of ghost hitboxes. Three models,
   combinable as mdd_player_trajectory_strafe_modes bits, each simulated as its own independent
   pass from the live player state:
-   - TRAJECTORY_PASSIVE: "if I released every movement key right now and just kept jumping 
+   - TRAJECTORY_PASSIVE: "if I released every movement key right now and just kept jumping
      whenever possible (no input except jump key), where would I end up".
    - TRAJECTORY_STRAFEBOT: "where would a strafebot end up if it kept holding whatever
-     movement key(s) I'm holding right now, and kept aiming at the green edge of cgaz hud". 
+     movement key(s) I'm holding right now, and kept aiming at the green edge of cgaz hud".
      -- The angle "phi" in this code refers to the green edge of the cgaz hud accel zone,
        the name phi as it was proposed in injx's "strafing theory" articles.
-     -- In similar contexts angle "psi" is the yellow edge of accel zone, perpendicular 
+     -- In similar contexts angle "psi" is the yellow edge of accel zone, perpendicular
        to the velocity vector.
      -- No input defaults to passive trajectory.
      -- Any backward key activation is interpreted as braking, defaults to passive trajectory.
@@ -21,7 +21,7 @@
        ideal trajectory for a perfect strafebot. Optimistic/motivating.
    - TRAJECTORY_ACCEL: "if I keep aiming this same RELATIVE spot in the accel zone" - measures
      where the player's CURRENT aim sits between the green and yellow edges of the cgaz hud.
-     -- Almost the same as TRAJECTORY_STRAFEBOT, but it shows the trajectory for the player's 
+     -- Almost the same as TRAJECTORY_STRAFEBOT, but it shows the trajectory for the player's
        current aim percentage within the cgaz hud, instead of the green edge of the cgaz hud.
      -- Cpm HB cgaz hud is too narrow for a meaningful aiming percentage, so this strafe mode
        is the same as in TRAJECTORY_STRAFEBOT - implies aiming at the green cgaz hud edge.
@@ -30,27 +30,27 @@
   the upmove strafe-reducing factor is almost ignored. It is upmove-optimistic, especially when
   running up stairs.
 
-  Cpm notes for the strafebot model. Double jumps, ramp jumps, and cpm stair jumps are 
+  Cpm notes for the strafebot model. Double jumps, ramp jumps, and cpm stair jumps are
   supported. PM_CheckJump models CPM double jump/ramp jump: velocity[2] stacks instead of
   overwriting when already positive, plus a flat +100ups if STAT_JUMPTIME (a 400ms window, see
   PM_DropTimers) is still running from a previous PROMODE jump.
 
   PM_SlideMove/PM_StepSlideMove/PM_ClipVelocity are ported from Quake 3's bg_slidemove.c
-  
-  Entity collision tracing is also supported, or can be switched off with CVar 
-  mdd_player_trajectory_trace_entities. Traces every SOLID_BMODEL entity in the client's own 
-  snapshot (doors, plats, trains, buttons), gathered once per recompute and merged into every 
-  trace via CG_TrajectoryTrace (ported from stock cg_predict.c). PVS-bounded only, no 
-  distance cull - see s_trajEntities. Other players are never traced (SOLID_BBOX, not 
+
+  Entity collision tracing is also supported, or can be switched off with CVar
+  mdd_player_trajectory_trace_entities. Traces every SOLID_BMODEL entity in the client's own
+  snapshot (doors, plats, trains, buttons), gathered once per recompute and merged into every
+  trace via CG_TrajectoryTrace (ported from stock cg_predict.c). PVS-bounded only, no
+  distance cull - see s_trajEntities. Other players are never traced (SOLID_BBOX, not
   SOLID_BMODEL) - deliberate.
 
-  Triggers collision tracing is also suported, or can be switched off with CVar 
-  mdd_player_trajectory_trace_triggers. Jump pads and DeFRaG's velocity-pad variant (both 
-  ET_PUSH_TRIGGER) apply their real push mid-simulation, ported from stock BG_TouchJumpPad 
-  and DF_Reverse_Stuff's BG_TouchVelocityJumpPad. Teleporters (ET_TELEPORT_TRIGGER) highlight 
-  the touched frame and stop simulation - the destination is resolved server-side only 
+  Triggers collision tracing is also suported, or can be switched off with CVar
+  mdd_player_trajectory_trace_triggers. Jump pads and DeFRaG's velocity-pad variant (both
+  ET_PUSH_TRIGGER) apply their real push mid-simulation, ported from stock BG_TouchJumpPad
+  and DF_Reverse_Stuff's BG_TouchVelocityJumpPad. Teleporters (ET_TELEPORT_TRIGGER) highlight
+  the touched frame and stop simulation - the destination is resolved server-side only
   (G_PickTarget), never networked to the client, so continuing past one would mean guessing.
-  
+
   No water physics - simulation stops early on water.
   Moving map objects are not supported and can break the predicted trajectory.
   Other players are ignored.
@@ -67,8 +67,8 @@
 
 #include <string.h>
 
-#define TRAJECTORY_MAX_FRAMES 2000 // sanity cap regardless of what's typed into the frames CVar
-#define TRAJECTORY_MAX_ENTITIES 32 // sanity cap on SOLID_BMODEL movers gathered per recompute
+#define TRAJECTORY_MAX_FRAMES   2000 // sanity cap regardless of what's typed into the frames CVar
+#define TRAJECTORY_MAX_ENTITIES 32   // sanity cap on SOLID_BMODEL movers gathered per recompute
 
 // mdd_player_trajectory_strafe_modes bits: which physics model(s) to draw, combinable, no
 // "master enable" bit needed (0 = nothing selected = off, matching mdd_cgaz_trueness's own
@@ -78,12 +78,12 @@
 #define TRAJECTORY_STRAFEBOT 4
 
 // mdd_player_trajectory_display_type bits: how each drawn sample is rendered, combinable.
-#define TRAJECTORY_TYPE_BOXES 1
+#define TRAJECTORY_TYPE_BOXES   1
 #define TRAJECTORY_TYPE_BOTTOMS 2
 // Forces jump/teleport-enter frames to draw as a full bbox, overriding BOXES/BOTTOMS - otherwise
 // they're just another flat square in bottoms-only mode, easy to miss.
 #define TRAJECTORY_TYPE_JUMP_BOXES 4
-#define TRAJECTORY_TYPE_LINE 8
+#define TRAJECTORY_TYPE_LINE       8
 // Samples at a world-pinned phase instead of always step/2*step/3*step... - see the phase-shift
 // comment above CG_DrawPlayerTrajectory's dispatch section. Only affects BOXES/BOTTOMS; LINE
 // always draws every simulated frame regardless of step or this bit.
@@ -119,6 +119,37 @@ static cvarTable_t trajectory_cvars[] = {
   { &trajectory_rgba_trigger, "mdd_player_trajectory_rgba_trigger", "0 .5 1 1", CVAR_ARCHIVE_ND },
   { &trajectory_shader_line, "mdd_player_trajectory_shader_line", "railCore", CVAR_ARCHIVE_ND },
   { &trajectory_shader_box, "mdd_player_trajectory_shader_box", "bbox_nocull", CVAR_ARCHIVE_ND },
+};
+
+// mdd_stepup_checker - see the block above CG_StepupFind for what it does.
+#define STEPUP_OFF  0
+#define STEPUP_OK   1 // mark the ledge a predicted step-up lands on
+#define STEPUP_BOTH 2 // ...and, in another colour, the ledge whose wall the prediction runs into instead
+
+static vmCvar_t stepup_checker;
+static vmCvar_t stepup_frames;
+static vmCvar_t stepup_model;
+static vmCvar_t stepup_length;
+static vmCvar_t stepup_ledge_height;
+static vmCvar_t stepup_rgba_ok;
+static vmCvar_t stepup_rgba_fail;
+static vmCvar_t stepup_pulse_ok;
+static vmCvar_t stepup_pulse_fail;
+static vmCvar_t stepup_shader;
+static vmCvar_t stepup_debug;
+
+static cvarTable_t stepup_cvars[] = {
+  { &stepup_checker, "mdd_stepup_checker", "0", CVAR_ARCHIVE_ND },
+  { &stepup_frames, "mdd_stepup_frames", "270", CVAR_ARCHIVE_ND },
+  { &stepup_model, "mdd_stepup_model", "1", CVAR_ARCHIVE_ND },
+  { &stepup_length, "mdd_stepup_length", "128", CVAR_ARCHIVE_ND },
+  { &stepup_ledge_height, "mdd_stepup_ledge_height", "64", CVAR_ARCHIVE_ND },
+  { &stepup_rgba_ok, "mdd_stepup_rgba_ok", ".2 1 0 1", CVAR_ARCHIVE_ND },
+  { &stepup_rgba_fail, "mdd_stepup_rgba_fail", ".87 .05 .2 1", CVAR_ARCHIVE_ND },
+  { &stepup_pulse_ok, "mdd_stepup_pulse_ok", "0", CVAR_ARCHIVE_ND },
+  { &stepup_pulse_fail, "mdd_stepup_pulse_fail", "3", CVAR_ARCHIVE_ND },
+  { &stepup_shader, "mdd_stepup_shader", "railCore", CVAR_ARCHIVE_ND },
+  { &stepup_debug, "mdd_stepup_debug", "0", 0 },
 };
 
 // Listed alphabetically by cvar name, not by cvarTable index - each entry's trajectory_cvars+N
@@ -246,12 +277,12 @@ static int      s_liveJumpCommandTime = -1;
 // rather than tied to a discrete command, so re-seeding and re-running the FULL simulation every
 // render frame - fine at normal timescale, where render and command cadence are close - visibly
 // jitters the drawn path at low timescale (many render frames per real command): the whole
-// downstream physics chain is precise enough to amplify a tiny interpolation difference in the 
-// seed into a visible forward/back shake. Fix: only re-run the simulation when commandTime 
-// actually advances; otherwise redraw the cached geometry from the last real recompute, 
-// unchanged, exactly matching the still-current command - ties the trajectory's actual update 
-// cadence to the server/command frame rather than the render frame, without touching normal 
-// (non-demo, normal-timescale) behavior, where a new command is available on nearly every 
+// downstream physics chain is precise enough to amplify a tiny interpolation difference in the
+// seed into a visible forward/back shake. Fix: only re-run the simulation when commandTime
+// actually advances; otherwise redraw the cached geometry from the last real recompute,
+// unchanged, exactly matching the still-current command - ties the trajectory's actual update
+// cadence to the server/command frame rather than the render frame, without touching normal
+// (non-demo, normal-timescale) behavior, where a new command is available on nearly every
 // render frame anyway.
 typedef struct
 {
@@ -272,8 +303,12 @@ typedef struct
 } trajectory_cache_t;
 
 // Indexed by [0]=passive, [1]=strafebot, [2]=accel-percent - each model is simulated/drawn
-// independently and can have different commandTime staleness.
-static trajectory_cache_t s_trajCache[3];
+// independently and can have different commandTime staleness. [3] belongs to the step-up checker's
+// own run (s_trajCacheOverride): it has its own frame count and stops early, so it must neither
+// read nor replace what the drawn trajectory of the same model cached.
+#define TRAJECTORY_CACHE_STEPUP 3
+static trajectory_cache_t s_trajCache[4];
+static int                s_trajCacheOverride = -1; // >= 0: the slot CG_RunTrajectoryModel uses
 
 // SOLID_BMODEL entities (doors/plats/trains/buttons) in the current snapshot, gathered once per
 // render frame and shared by every active model. No distance cull - relies on PVS plus
@@ -356,18 +391,18 @@ static qboolean s_debugLastAllSolid;
 // Dumps every intermediate value in CG_StrafebotWish's phi/quantization chain, for one full run,
 // triggered once per real jump - not throttled like the other levels, so run with
 // mdd_player_trajectory_frames lowered (e.g. 90) to bound total output.
-#define TRAJECTORY_DEBUG_CHAIN    3
+#define TRAJECTORY_DEBUG_CHAIN 3
 // Dumps the first TRAJECTORY_DEBUG_LIVE_FRAMES simulated frames' full chain every render frame,
 // regardless of jumps - catches the SEED ITSELF jumping discontinuously between render frames,
 // which mode 3 (one seeded chain, evolving internally) can't show.
-#define TRAJECTORY_DEBUG_LIVE     4
+#define TRAJECTORY_DEBUG_LIVE        4
 #define TRAJECTORY_DEBUG_LIVE_FRAMES 10
 // Dumps every SOLID_BMODEL entity/trigger CG_GatherTrajectoryEntities/Triggers actually gathered,
 // once per real gather - a way to see what's in play on a map without inferring it from trace
 // counts alone.
 #define TRAJECTORY_DEBUG_ENTITIES 5
 
-// Populated by CG_StrafebotWish only when it reaches the strafebot/quantization branch (not the 
+// Populated by CG_StrafebotWish only when it reaches the strafebot/quantization branch (not the
 // early-return passive-equivalent paths for FK/BK/no-WASD or below-cruising-speed RUN phase).
 typedef struct
 {
@@ -376,8 +411,8 @@ typedef struct
   float    vel2d;
   float    gain;
   float    cosD;
-  float    deltaDeg;    // RAD2DEG(acos(cosD)), pre-quantization
-  float    perAngle;    // deltaDeg after its own AngleNormalize180-equivalent truncation
+  float    deltaDeg;      // RAD2DEG(acos(cosD)), pre-quantization
+  float    perAngle;      // deltaDeg after its own AngleNormalize180-equivalent truncation
   float    viewYawBefore; // pm_ps->viewangles[YAW] (this ghost's view-yaw accumulator) pre-update
   float    yawShiftDeg;
   float    phaseOffsetDeg;
@@ -386,11 +421,11 @@ typedef struct
   // viewYawBefore/velAngleDeg, they're only loosely bounded (up to roughly +-270), so either can
   // land in ANGLE2SHORT's large-representation regime before rawDelta is computed. Lets a
   // fullReport-vs-chain-dump comparison spot every frame where |sumA| or |sumB| exceeds 180.
-  float    sumA;
-  float    sumB;
-  float    rawDelta;
-  float    angleDelta;
-  float    viewYawAfter;  // pm_ps->viewangles[YAW] after the accumulator update
+  float sumA;
+  float sumB;
+  float rawDelta;
+  float angleDelta;
+  float viewYawAfter; // pm_ps->viewangles[YAW] after the accumulator update
 } trajectory_strafebotDebug_t;
 static trajectory_strafebotDebug_t s_strafebotDebug;
 
@@ -403,6 +438,7 @@ static int s_debugLastDumpTime;
 void init_player_trajectory(void)
 {
   init_cvars(trajectory_cvars, ARRAY_LEN(trajectory_cvars));
+  init_cvars(stepup_cvars, ARRAY_LEN(stepup_cvars));
   init_help(trajectory_help, ARRAY_LEN(trajectory_help));
 
   // Just a sane default - re-registered every render frame from mdd_player_trajectory_shader_line/
@@ -414,6 +450,7 @@ void init_player_trajectory(void)
 void update_player_trajectory(void)
 {
   update_cvars(trajectory_cvars, ARRAY_LEN(trajectory_cvars));
+  update_cvars(stepup_cvars, ARRAY_LEN(stepup_cvars));
 
   // Must re-read via cvar_getInteger(), not plain trap_Cvar_Update: stock atoi() reads "0b1111"
   // as 0, blind to the BINARY_LITERAL syntax the help text promises - same fix every other
@@ -597,7 +634,7 @@ static void PM_Accelerate(playerState_t* pm_ps, vec3_t wishdir, float wishspeed,
 //
 // Which side to curve is the PLAYER'S CHOICE, encoded in which key they hold (rightmove's sign
 // for FB/HB), never inferred from where they're looking - the real strafebot only ever steers
-// VIEW to hit angle phi for whatever pattern is ALREADY held, it never picks the pattern from 
+// VIEW to hit angle phi for whatever pattern is ALREADY held, it never picks the pattern from
 // the view. Reads the actual live cmd via trap_GetUserCmd rather than assuming one.
 //
 // Pattern handling:
@@ -624,8 +661,8 @@ static void PM_Accelerate(playerState_t* pm_ps, vec3_t wishdir, float wishspeed,
 //
 // phi is the classic optimal d_opt: the smallest angle off velocity that still receives the
 // full accel*wishspeed*frametime gain (dot(v,wishdir) == wishspeed - accelAmount), the max
-// speed gain per frame. Below cruising speed (raw 2D speed < ps->speed-1) there is no 
-// established phi target yet: RUN phase, wish aimed exactly where the held pattern's raw 
+// speed gain per frame. Below cruising speed (raw 2D speed < ps->speed-1) there is no
+// established phi target yet: RUN phase, wish aimed exactly where the held pattern's raw
 // forward/right blend points, unmodified.
 // Fetches the LIVE player's currently-held WASD/jump/crouch input: real trap_GetUserCmd when a
 // real usercmd_t exists, otherwise (demo playback, spectating another player) decoded from the
@@ -641,12 +678,13 @@ static void CG_GetLiveUsercmd(playerState_t const* pm_ps, usercmd_t* liveCmd)
   else
   {
     int8_t const scale = (int8_t)(pm_ps->stats[13] & PSF_USERINPUT_WALK ? 64 : 127);
-    liveCmd->forwardmove = (signed char)(scale * ((pm_ps->stats[13] & PSF_USERINPUT_FORWARD) / PSF_USERINPUT_FORWARD -
-                                                   (pm_ps->stats[13] & PSF_USERINPUT_BACKWARD) / PSF_USERINPUT_BACKWARD));
-    liveCmd->rightmove   = (signed char)(scale * ((pm_ps->stats[13] & PSF_USERINPUT_RIGHT) / PSF_USERINPUT_RIGHT -
-                                                   (pm_ps->stats[13] & PSF_USERINPUT_LEFT) / PSF_USERINPUT_LEFT));
-    liveCmd->upmove      = (signed char)(scale * ((pm_ps->stats[13] & PSF_USERINPUT_JUMP) / PSF_USERINPUT_JUMP -
-                                                   (pm_ps->stats[13] & PSF_USERINPUT_CROUCH) / PSF_USERINPUT_CROUCH));
+    liveCmd->forwardmove =
+      (signed char)(scale * ((pm_ps->stats[13] & PSF_USERINPUT_FORWARD) / PSF_USERINPUT_FORWARD -
+                             (pm_ps->stats[13] & PSF_USERINPUT_BACKWARD) / PSF_USERINPUT_BACKWARD));
+    liveCmd->rightmove = (signed char)(scale * ((pm_ps->stats[13] & PSF_USERINPUT_RIGHT) / PSF_USERINPUT_RIGHT -
+                                                (pm_ps->stats[13] & PSF_USERINPUT_LEFT) / PSF_USERINPUT_LEFT));
+    liveCmd->upmove    = (signed char)(scale * ((pm_ps->stats[13] & PSF_USERINPUT_JUMP) / PSF_USERINPUT_JUMP -
+                                             (pm_ps->stats[13] & PSF_USERINPUT_CROUCH) / PSF_USERINPUT_CROUCH));
   }
 }
 
@@ -656,10 +694,10 @@ static void CG_GetLiveUsercmd(playerState_t const* pm_ps, usercmd_t* liveCmd)
 // psi"), the engine swaps in cpm_airstopaccelerate (2.5x pm_airaccelerate) instead of the normal
 // accel constant. Overridden (not combined) by the pure-HB sidestrafe case
 // (cpm_airstrafeaccelerate=70) when both apply, matching real PM_AirMove's own if-chain order.
-// Also computes phi (the accel-zone's near/green edge), quantized onto the 16-bit grid 
-// (ANGLE2SHORT, then SHORT2ANGLE) - pure/stateless so the accel-percent model can compute phi_n 
-// every simulated frame from its own evolving gain/vel2d. outCosD/outDeltaDeg are optional 
-// (pass NULL to skip) - CG_StrafebotWish's caller wants the pre-quantization intermediates for 
+// Also computes phi (the accel-zone's near/green edge), quantized onto the 16-bit grid
+// (ANGLE2SHORT, then SHORT2ANGLE) - pure/stateless so the accel-percent model can compute phi_n
+// every simulated frame from its own evolving gain/vel2d. outCosD/outDeltaDeg are optional
+// (pass NULL to skip) - CG_StrafebotWish's caller wants the pre-quantization intermediates for
 // its own chain-dump columns.
 static float CG_QuantizedPhi(float gain, float vel2d, float* outCosD, float* outDeltaDeg)
 {
@@ -695,7 +733,7 @@ static float CG_CpmAirstopAccel(
 }
 
 // CPM air control - direct port of PM_AirControl (DF_Reverse_Stuff's disassembled bg_pmove.c);
-// A SEPARATE step from acceleration, called unconditionally after it whenever the caller's 
+// A SEPARATE step from acceleration, called unconditionally after it whenever the caller's
 // eligibility check (isAirMove && PMF_PROMODE && pure forward) passes.
 // Only ever ROTATES velocity, never changes its magnitude - the final
 // *=speed reapplies the exact original speed regardless of what the dot>0 branch did.
@@ -723,13 +761,13 @@ static void CG_CpmAirControl(vec3_t velocity, vec3_t const wishdir, float wishsp
 }
 
 static void CG_StrafebotWish(
-  playerState_t*   pm_ps,
-  pmove_t const*   pm,
-  qboolean         isAirMove,
-  float*           accelCoef,
-  vec3_t           wishdir,
-  float*           wishspeed,
-  qboolean*        airControl)
+  playerState_t* pm_ps,
+  pmove_t const* pm,
+  qboolean       isAirMove,
+  float*         accelCoef,
+  vec3_t         wishdir,
+  float*         wishspeed,
+  qboolean*      airControl)
 {
   usercmd_t liveCmd;
   usercmd_t cmd;
@@ -770,7 +808,7 @@ static void CG_StrafebotWish(
   cmd.forwardmove = liveCmd.forwardmove;
   cmd.rightmove   = liveCmd.rightmove;
   cmd.upmove      = pm->cmd.upmove;
-  *wishspeed = VectorNormalize(rawWishdir) * PM_CmdScale(pm_ps, &cmd);
+  *wishspeed      = VectorNormalize(rawWishdir) * PM_CmdScale(pm_ps, &cmd);
 
   // CPM air sidestrafe (pure half beat, forwardmove==0 && rightmove!=0): the engine rescales wishspeed
   // and switches to a different accel constant BEFORE accelerating. Ground CPM strafing has no
@@ -800,8 +838,8 @@ static void CG_StrafebotWish(
     *accelCoef = CG_CpmAirstopAccel(
       pm_ps->velocity, wishdir, isAirMove, (qboolean)((pm_ps->pm_flags & PMF_PROMODE) != 0), cpmSideOnly, *accelCoef);
     // forwardmove>0 required: forwardmove==0 here is "no input at all", not FK.
-    *airControl = (qboolean)(isAirMove && (pm_ps->pm_flags & PMF_PROMODE) &&
-                              liveCmd.forwardmove > 0 && *wishspeed > 0.f);
+    *airControl =
+      (qboolean)(isAirMove && (pm_ps->pm_flags & PMF_PROMODE) && liveCmd.forwardmove > 0 && *wishspeed > 0.f);
     return;
   }
 
@@ -809,7 +847,7 @@ static void CG_StrafebotWish(
   // CPM side-only speed gain is 30 * 70 / 125 = 16.8.
   // (1) MIN SPEED: CPM side-only gates at 16.8, not ps->speed-1 (~319) - sidestrafing is useful
   // at low speed, unlike FB / VQ3 HB which need cruising speed for phi to mean anything.
-  // (2) GAIN FORMULA: CPM side-only uses the fixed 16.8 directly as the acos numerator, 
+  // (2) GAIN FORMULA: CPM side-only uses the fixed 16.8 directly as the acos numerator,
   // not wishspeed-accelAmount from the regular formula.
   if (cpmSideOnly)
   {
@@ -839,18 +877,18 @@ static void CG_StrafebotWish(
   // Quantization: the real player's aim travels through the usercmd pipeline as a 16-bit SHORT
   // angle (ANGLE2SHORT/SHORT2ANGLE, see DF_Reverse_Stuff bg_pmove.c), landing on the
   // 360/65536-degree grid, truncated toward zero, every frame - must be replicated or the ghost's
-  // aim is more precise (hence inaccurate, ironically) than any player or strafebot ever is. 
+  // aim is more precise (hence inaccurate, ironically) than any player or strafebot ever is.
   //
   // Accumulator: must be a running accumulator - subtract AngleNormalize180(target-current) from
-  // pm_ps->viewangles[YAW] every frame - NOT a fresh absolute target recomputed from scratch 
-  // each frame. Truncating a running DIFFERENCE and truncating a fresh SUM are only equivalent 
-  // in some octants, not all - do not re-derive this as a stateless computation. 
+  // pm_ps->viewangles[YAW] every frame - NOT a fresh absolute target recomputed from scratch
+  // each frame. Truncating a running DIFFERENCE and truncating a fresh SUM are only equivalent
+  // in some octants, not all - do not re-derive this as a stateless computation.
   // pm_ps->viewangles[YAW] IS this ghost's accumulator, seeded once from
   // the live player's real view yaw when the simulation starts.
   {
     float velAngleDeg = (float)(atan2((double)pm_ps->velocity[1], (double)pm_ps->velocity[0]) * (180.0 / M_PI));
     float cosD, deltaDeg;
-    float perAngle    = CG_QuantizedPhi(gain, vel2d, &cosD, &deltaDeg);
+    float perAngle = CG_QuantizedPhi(gain, vel2d, &cosD, &deltaDeg);
     float side;
     float pattern;
     float yawShiftDeg;
@@ -890,7 +928,7 @@ static void CG_StrafebotWish(
     // A second, separate divergence traces to the REAL ENGINE's side, not ghost bookkeeping:
     // cl.viewangles was a plain float accumulator with no periodic requantization, so after 2048
     // degrees of net rotation (float32's 24-bit mantissa boundary for the AGS grid) it could pick
-    // up rounding residue less than 16-bit-grid precision (ANGLE2SHORT/SHORT2ANGLE). 
+    // up rounding residue less than 16-bit-grid precision (ANGLE2SHORT/SHORT2ANGLE).
     // Should be fixed in the client side for good (CL_FinishMove should re-bind
     // cl.viewangles to the same grid cmd->angles was just quantized to, every frame).
     pm_ps->viewangles[YAW] = SHORT2ANGLE(ANGLE2SHORT(pm_ps->viewangles[YAW]));
@@ -906,7 +944,7 @@ static void CG_StrafebotWish(
     // float32 trig is not proven bit-identical to double-then-truncate for the same input -
     // normally harmless, but at some angles the last bit differs enough to flip trap_SnapVector's
     // rounding to a different integer.
-    qYawRad = (pm_ps->viewangles[YAW] + yawShiftDeg) * ((float)M_PI / 180.f);
+    qYawRad    = (pm_ps->viewangles[YAW] + yawShiftDeg) * ((float)M_PI / 180.f);
     wishdir[0] = (float)cos((double)qYawRad);
     wishdir[1] = (float)sin((double)qYawRad);
     wishdir[2] = 0.f;
@@ -914,21 +952,21 @@ static void CG_StrafebotWish(
     *accelCoef = CG_CpmAirstopAccel(
       pm_ps->velocity, wishdir, isAirMove, (qboolean)((pm_ps->pm_flags & PMF_PROMODE) != 0), cpmSideOnly, *accelCoef);
 
-    s_strafebotDebug.valid         = qtrue;
-    s_strafebotDebug.velAngleDeg   = velAngleDeg;
-    s_strafebotDebug.vel2d         = vel2d;
-    s_strafebotDebug.gain          = gain;
-    s_strafebotDebug.cosD          = (float)cosD;
-    s_strafebotDebug.deltaDeg      = (float)deltaDeg;
-    s_strafebotDebug.perAngle      = perAngle;
-    s_strafebotDebug.viewYawBefore = viewYawBefore;
-    s_strafebotDebug.yawShiftDeg   = yawShiftDeg;
-    s_strafebotDebug.phaseOffsetDeg= phaseOffsetDeg;
-    s_strafebotDebug.sumA          = sumA;
-    s_strafebotDebug.sumB          = sumB;
-    s_strafebotDebug.rawDelta      = rawDelta;
-    s_strafebotDebug.angleDelta    = angleDelta;
-    s_strafebotDebug.viewYawAfter  = pm_ps->viewangles[YAW];
+    s_strafebotDebug.valid          = qtrue;
+    s_strafebotDebug.velAngleDeg    = velAngleDeg;
+    s_strafebotDebug.vel2d          = vel2d;
+    s_strafebotDebug.gain           = gain;
+    s_strafebotDebug.cosD           = (float)cosD;
+    s_strafebotDebug.deltaDeg       = (float)deltaDeg;
+    s_strafebotDebug.perAngle       = perAngle;
+    s_strafebotDebug.viewYawBefore  = viewYawBefore;
+    s_strafebotDebug.yawShiftDeg    = yawShiftDeg;
+    s_strafebotDebug.phaseOffsetDeg = phaseOffsetDeg;
+    s_strafebotDebug.sumA           = sumA;
+    s_strafebotDebug.sumB           = sumB;
+    s_strafebotDebug.rawDelta       = rawDelta;
+    s_strafebotDebug.angleDelta     = angleDelta;
+    s_strafebotDebug.viewYawAfter   = pm_ps->viewangles[YAW];
   }
 }
 
@@ -939,20 +977,20 @@ static void CG_StrafebotWish(
 // reused unchanged for the rest of the chain, never re-derived mid-simulation. t/side/pattern are
 // only meaningful for ACCEL_REGIME_PERCENTAGE.
 typedef enum
-{ // phi is accel zone's green edge, psi is its yellow edge
-  ACCEL_REGIME_PASSIVE,    // outside [phi,psi] at simulation start, backward held, or no WASD
-  ACCEL_REGIME_DELEGATE,   // CPM HB (zone too narrow to aim), or CPM FK (real PM_AirControl case)
-                           // - literally call CG_StrafebotWish, not a re-derivation of it
-  ACCEL_REGIME_PERCENTAGE  // VQ3 FB/HB/FK, or CPM FB - hold t constant between phi_n and psi(=90)
+{                         // phi is accel zone's green edge, psi is its yellow edge
+  ACCEL_REGIME_PASSIVE,   // outside [phi,psi] at simulation start, backward held, or no WASD
+  ACCEL_REGIME_DELEGATE,  // CPM HB (zone too narrow to aim), or CPM FK (real PM_AirControl case)
+                          // - literally call CG_StrafebotWish, not a re-derivation of it
+  ACCEL_REGIME_PERCENTAGE // VQ3 FB/HB/FK, or CPM FB - hold t constant between phi_n and psi(=90)
 } trajectory_accel_regime_t;
 
 typedef struct
 {
-  qboolean                   locked;
-  trajectory_accel_regime_t  regime;
-  float                      t;       // 0=phi, 1=psi - PERCENTAGE only
-  float                      side;    // +1/-1 - PERCENTAGE only
-  float                      pattern; // 0=FK, 45=FB, 90=HB (view shift) - PERCENTAGE only
+  qboolean                  locked;
+  trajectory_accel_regime_t regime;
+  float                     t;       // 0=phi, 1=psi - PERCENTAGE only
+  float                     side;    // +1/-1 - PERCENTAGE only
+  float                     pattern; // 0=FK, 45=FB, 90=HB (view shift) - PERCENTAGE only
 } trajectory_accel_plan_t;
 
 // Accel-percent human-aim model.
@@ -984,22 +1022,23 @@ static void CG_HumanAccelWish(
   if (!plan->locked)
   {
     qboolean promode = (qboolean)((pm_ps->pm_flags & PMF_PROMODE) != 0);
-    plan->locked = qtrue;
-    plan->regime = ACCEL_REGIME_PASSIVE; // default; only overridden below where it actually applies
+    plan->locked     = qtrue;
+    plan->regime     = ACCEL_REGIME_PASSIVE; // default; only overridden below where it actually applies
 
     // phi/phaseMag must use the velocity current when THIS tick's viewangles were decided (one
     // tick back), not pm_ps->velocity itself - see s_trajPrevLiveVelocity. Falls back to
     // pm_ps->velocity if no prior tick is cached yet.
-    qboolean const havePrevTick = (qboolean)(s_trajPrevLiveVelocityCommandTime >= 0 &&
-                                              s_trajPrevLiveVelocityCommandTime < pm_ps->commandTime);
-    float const*   velForPlan   = havePrevTick ? s_trajPrevLiveVelocity : pm_ps->velocity;
+    qboolean const havePrevTick =
+      (qboolean)(s_trajPrevLiveVelocityCommandTime >= 0 && s_trajPrevLiveVelocityCommandTime < pm_ps->commandTime);
+    float const* velForPlan = havePrevTick ? s_trajPrevLiveVelocity : pm_ps->velocity;
 
     if (liveCmd.forwardmove < 0)
     {
       // Any backward input - passive trajectory, matches CG_StrafebotWish's own backward fallback.
     }
-    else if (promode && ((liveCmd.forwardmove == 0 && liveCmd.rightmove != 0) ||
-                          (liveCmd.forwardmove > 0 && liveCmd.rightmove == 0)))
+    else if (
+      promode &&
+      ((liveCmd.forwardmove == 0 && liveCmd.rightmove != 0) || (liveCmd.forwardmove > 0 && liveCmd.rightmove == 0)))
     {
       // CPM HB (zone too narrow to aim within) or CPM FK (real PM_AirControl case) -
       // literally the same handling as mdd_player_trajectory_strafe_modes 4, not a re-derivation
@@ -1012,11 +1051,11 @@ static void CG_HumanAccelWish(
       // STILL-PRISTINE live pm_ps/velocity (this runs before any acceleration has been applied
       // for this frame), and *accelCoef is whatever the caller already correctly resolved for
       // the CURRENT ground/slick/air surface - exactly what phi's own gain formula needs.
-      vec3_t planForward, planRight, planRawWishdir;
+      vec3_t    planForward, planRight, planRawWishdir;
       usercmd_t planCmd;
-      float  planWishspeed, planVel2d, planGain, phiNow;
-      float  velAngleDeg, sumA, offsetSigned, phaseMag;
-      int    ii;
+      float     planWishspeed, planVel2d, planGain, phiNow;
+      float     velAngleDeg, sumA, offsetSigned, phaseMag;
+      int       ii;
 
       AngleVectors(pm_ps->viewangles, planForward, planRight, NULL);
       planForward[2] = 0.f;
@@ -1034,7 +1073,7 @@ static void CG_HumanAccelWish(
       planCmd.forwardmove = liveCmd.forwardmove;
       planCmd.rightmove   = liveCmd.rightmove;
       planCmd.upmove      = liveCmd.upmove;
-      planWishspeed = VectorNormalize(planRawWishdir) * PM_CmdScale(pm_ps, &planCmd);
+      planWishspeed       = VectorNormalize(planRawWishdir) * PM_CmdScale(pm_ps, &planCmd);
 
       planVel2d = sqrtf(velForPlan[0] * velForPlan[0] + velForPlan[1] * velForPlan[1]);
       planGain  = planWishspeed - *accelCoef * pm_frametime * planWishspeed;
@@ -1086,8 +1125,15 @@ static void CG_HumanAccelWish(
         trap_Print(vaf(
           "traj-accel-plan t=%d phiNow=%.6f phaseMag=%.6f diff=%.6f offsetSigned=%.6f side=%.1f "
           "pattern=%.1f regime=%d t_locked=%.4f\n",
-          cg.time, phiNow, phaseMag, phaseMag - phiNow, offsetSigned, plan->side, plan->pattern,
-          plan->regime, plan->t));
+          cg.time,
+          phiNow,
+          phaseMag,
+          phaseMag - phiNow,
+          offsetSigned,
+          plan->side,
+          plan->pattern,
+          plan->regime,
+          plan->t));
       }
     }
     // else: forwardmove==0 && rightmove==0, no WASD at all - stays PASSIVE.
@@ -1132,7 +1178,7 @@ static void CG_HumanAccelWish(
   cmd.forwardmove = liveCmd.forwardmove;
   cmd.rightmove   = liveCmd.rightmove;
   cmd.upmove      = pm->cmd.upmove;
-  *wishspeed = VectorNormalize(rawWishdir) * PM_CmdScale(pm_ps, &cmd);
+  *wishspeed      = VectorNormalize(rawWishdir) * PM_CmdScale(pm_ps, &cmd);
 
   vel2d = sqrtf(pm_ps->velocity[0] * pm_ps->velocity[0] + pm_ps->velocity[1] * pm_ps->velocity[1]);
   gain  = *wishspeed - *accelCoef * pm_frametime * *wishspeed;
@@ -1143,8 +1189,8 @@ static void CG_HumanAccelWish(
   {
     float velAngleDeg = (float)(atan2((double)pm_ps->velocity[1], (double)pm_ps->velocity[0]) * (180.0 / M_PI));
     float cosD, deltaDeg;
-    float phiNow        = CG_QuantizedPhi(gain, vel2d, &cosD, &deltaDeg);
-    float targetAngle   = phiNow + plan->t * (90.f - phiNow);
+    float phiNow         = CG_QuantizedPhi(gain, vel2d, &cosD, &deltaDeg);
+    float targetAngle    = phiNow + plan->t * (90.f - phiNow);
     float yawShiftDeg    = -plan->side * plan->pattern;
     float phaseOffsetDeg = -plan->side * targetAngle;
     float viewYawBefore, sumA, sumB, rawDelta, angleDelta, qYawRad;
@@ -1165,30 +1211,30 @@ static void CG_HumanAccelWish(
     wishdir[1] = (float)sin((double)qYawRad);
     wishdir[2] = 0.f;
 
-    // Only the sidestrafe case (cpm movementDir 2/6, never reached here, that's always 
-    // ACCEL_REGIME_DELEGATE) is excluded and OVERRIDES airstop when both would apply. 
-    // So this DOES need the same call strafebot's own tail makes. *airControl stays 
-    // false for a real reason though: PM_AirControl's own guard excludes every 
+    // Only the sidestrafe case (cpm movementDir 2/6, never reached here, that's always
+    // ACCEL_REGIME_DELEGATE) is excluded and OVERRIDES airstop when both would apply.
+    // So this DOES need the same call strafebot's own tail makes. *airControl stays
+    // false for a real reason though: PM_AirControl's own guard excludes every
     // movementDir except pure FK/BK (0/4), and FB is neither.
     *accelCoef = CG_CpmAirstopAccel(
       pm_ps->velocity, wishdir, isAirMove, (qboolean)((pm_ps->pm_flags & PMF_PROMODE) != 0), qfalse, *accelCoef);
     *airControl = qfalse;
 
-    s_strafebotDebug.valid         = qtrue;
-    s_strafebotDebug.velAngleDeg   = velAngleDeg;
-    s_strafebotDebug.vel2d         = vel2d;
-    s_strafebotDebug.gain          = gain;
-    s_strafebotDebug.cosD          = cosD;
-    s_strafebotDebug.deltaDeg      = deltaDeg;
-    s_strafebotDebug.perAngle      = targetAngle; // blended target, NOT pure phi, for this model
-    s_strafebotDebug.viewYawBefore = viewYawBefore;
-    s_strafebotDebug.yawShiftDeg   = yawShiftDeg;
-    s_strafebotDebug.phaseOffsetDeg= phaseOffsetDeg;
-    s_strafebotDebug.sumA          = sumA;
-    s_strafebotDebug.sumB          = sumB;
-    s_strafebotDebug.rawDelta      = rawDelta;
-    s_strafebotDebug.angleDelta    = angleDelta;
-    s_strafebotDebug.viewYawAfter  = pm_ps->viewangles[YAW];
+    s_strafebotDebug.valid          = qtrue;
+    s_strafebotDebug.velAngleDeg    = velAngleDeg;
+    s_strafebotDebug.vel2d          = vel2d;
+    s_strafebotDebug.gain           = gain;
+    s_strafebotDebug.cosD           = cosD;
+    s_strafebotDebug.deltaDeg       = deltaDeg;
+    s_strafebotDebug.perAngle       = targetAngle; // blended target, NOT pure phi, for this model
+    s_strafebotDebug.viewYawBefore  = viewYawBefore;
+    s_strafebotDebug.yawShiftDeg    = yawShiftDeg;
+    s_strafebotDebug.phaseOffsetDeg = phaseOffsetDeg;
+    s_strafebotDebug.sumA           = sumA;
+    s_strafebotDebug.sumB           = sumB;
+    s_strafebotDebug.rawDelta       = rawDelta;
+    s_strafebotDebug.angleDelta     = angleDelta;
+    s_strafebotDebug.viewYawAfter   = pm_ps->viewangles[YAW];
   }
 }
 
@@ -1221,8 +1267,8 @@ static void CG_GatherTrajectoryEntities(qboolean shouldDebugEntities)
 
     {
       trajectory_entity_t* out = &s_trajEntities[s_trajNumEntities++];
-      out->number     = ent->number;
-      out->modelindex = ent->modelindex;
+      out->number              = ent->number;
+      out->modelindex          = ent->modelindex;
       VectorCopy(ent->pos.trBase, out->origin);
       VectorCopy(ent->angles, out->angles);
     }
@@ -1249,23 +1295,32 @@ static void CG_GatherTrajectoryTriggers(qboolean shouldDebugEntities)
 
     if (shouldDebugEntities)
     {
-      trap_Print(vaf("traj-triggers t=%d number=%d eType=%d modelindex=%d origin2=(%.1f %.1f %.1f) "
+      trap_Print(vaf(
+        "traj-triggers t=%d number=%d eType=%d modelindex=%d origin2=(%.1f %.1f %.1f) "
         "weapon=%d angles2=(%.1f %.1f %.1f)\n",
-        cg.time, ent->number, ent->eType, ent->modelindex,
-        ent->origin2[0], ent->origin2[1], ent->origin2[2],
-        ent->weapon, ent->angles2[0], ent->angles2[1], ent->angles2[2]));
+        cg.time,
+        ent->number,
+        ent->eType,
+        ent->modelindex,
+        ent->origin2[0],
+        ent->origin2[1],
+        ent->origin2[2],
+        ent->weapon,
+        ent->angles2[0],
+        ent->angles2[1],
+        ent->angles2[2]));
     }
 
     {
       trajectory_trigger_t* out = &s_trajTriggers[s_trajNumTriggers++];
-      out->number     = ent->number;
-      out->eType      = ent->eType;
-      out->modelindex = ent->modelindex;
+      out->number               = ent->number;
+      out->eType                = ent->eType;
+      out->modelindex           = ent->modelindex;
       VectorCopy(ent->pos.trBase, out->origin);
       VectorCopy(ent->angles, out->angles);
       VectorCopy(ent->origin2, out->origin2);
       VectorCopy(ent->angles2, out->angles2);
-      out->weapon     = ent->weapon;
+      out->weapon = ent->weapon;
     }
   }
 }
@@ -1274,16 +1329,20 @@ static void CG_GatherTrajectoryTriggers(qboolean shouldDebugEntities)
 // s_trajEntities comment) - stock's other branch (encoded-bbox solids, used for other players) is
 // deliberately out of scope, not an oversight.
 static void CG_TrajectoryClipMoveToEntities(
-  vec3_t const start, vec3_t const end, vec3_t const mins, vec3_t const maxs,
-  int brushmask, trace_t* tr)
+  vec3_t const start,
+  vec3_t const end,
+  vec3_t const mins,
+  vec3_t const maxs,
+  int          brushmask,
+  trace_t*     tr)
 {
   int i;
 
   for (i = 0; i < s_trajNumEntities; ++i)
   {
     trajectory_entity_t const* ent    = &s_trajEntities[i];
-    clipHandle_t                cmodel = trap_CM_InlineModel(ent->modelindex);
-    trace_t                     trace;
+    clipHandle_t               cmodel = trap_CM_InlineModel(ent->modelindex);
+    trace_t                    trace;
 
     trap_CM_TransformedBoxTrace(&trace, start, end, mins, maxs, cmodel, brushmask, ent->origin, ent->angles);
     s_trajEntityTraceCount++;
@@ -1291,7 +1350,7 @@ static void CG_TrajectoryClipMoveToEntities(
     if (trace.allsolid || trace.fraction < tr->fraction)
     {
       trace.entityNum = ent->number;
-      *tr              = trace;
+      *tr             = trace;
     }
     else if (trace.startsolid)
     {
@@ -1306,7 +1365,12 @@ static void CG_TrajectoryClipMoveToEntities(
 // first exactly like before, then merges in whichever gathered entity (see s_trajEntities) is
 // closer, mirroring stock cg_predict.c's CG_Trace.
 static void CG_TrajectoryTrace(
-  trace_t* tr, vec3_t const start, vec3_t const end, vec3_t const mins, vec3_t const maxs, int brushmask)
+  trace_t*     tr,
+  vec3_t const start,
+  vec3_t const end,
+  vec3_t const mins,
+  vec3_t const maxs,
+  int          brushmask)
 {
   trap_CM_BoxTrace(tr, start, end, mins, maxs, 0, brushmask);
   s_trajWorldTraceCount++;
@@ -1324,8 +1388,8 @@ static void CG_TrajectoryTrace(
 // otherwise identical to the real functions.
 static qboolean PM_TrajectoryCorrectAllSolid(pmove_t const* pm, playerState_t* pm_ps, pml_t* pml, trace_t* trace)
 {
-  vec3_t  point;
-  int8_t  i, j, k;
+  vec3_t point;
+  int8_t i, j, k;
 
   s_trajAllSolidCount++;
 
@@ -1364,7 +1428,7 @@ static qboolean PM_TrajectoryCorrectAllSolid(pmove_t const* pm, playerState_t* p
 // Returns qfalse only when PM_TrajectoryCorrectAllSolid couldn't find a way out (genuinely
 // wedged, not just touching solid) - every other outcome resolves and returns qtrue. The caller
 // stops simulating further frames once stuck, instead of repeating the same failed 27-probe
-// recovery every frame. Without it, wedging in moving entities observed on map nrjt - when the 
+// recovery every frame. Without it, wedging in moving entities observed on map nrjt - when the
 // player was entering through the door, the simulated trajectory got wedged and "killed" FPS.
 static qboolean PM_TrajectoryGroundTrace(pmove_t const* pm, playerState_t* pm_ps, pml_t* pml)
 {
@@ -1441,7 +1505,10 @@ static qboolean PM_TrajectoryGroundTrace(pmove_t const* pm, playerState_t* pm_ps
 // transformed variant movers use (trig->angles is always (0,0,0) here anyway, per stock
 // InitTrigger's own G_SetMovedir zeroing, but matching the reference is what actually matters).
 static qboolean CG_TrajectoryTouchesTrigger(
-  vec3_t const origin, vec3_t const mins, vec3_t const maxs, trajectory_trigger_t const* trig)
+  vec3_t const                origin,
+  vec3_t const                mins,
+  vec3_t const                maxs,
+  trajectory_trigger_t const* trig)
 {
   clipHandle_t cmodel = trap_CM_InlineModel(trig->modelindex);
   trace_t      trace;
@@ -1473,8 +1540,8 @@ static qboolean CG_TrajectoryTouchesTrigger(
 // frameIndex substitutes for ps->pmove_framecount, which this simulation never maintains.
 static void CG_TrajectoryTouchPushTrigger(playerState_t* pm_ps, trajectory_trigger_t const* trig, int frameIndex)
 {
-  int    const spawnflags = trig->weapon;
-  vec3_t       velocityXY, velocityZ, plus, minus;
+  int const spawnflags = trig->weapon;
+  vec3_t    velocityXY, velocityZ, plus, minus;
 
   if (!spawnflags)
   {
@@ -1500,8 +1567,8 @@ static void CG_TrajectoryTouchPushTrigger(playerState_t* pm_ps, trajectory_trigg
     {
       VectorCopy(pm_ps->velocity, plus);
       VectorCopy(pm_ps->velocity, minus);
-      plus[0]  += velocityXY[0];
-      plus[1]  += velocityXY[1];
+      plus[0] += velocityXY[0];
+      plus[1] += velocityXY[1];
       minus[0] -= velocityXY[0];
       minus[1] -= velocityXY[1];
       if (VectorLength(plus) < VectorLength(minus)) VectorNegate(velocityXY, velocityXY);
@@ -1523,7 +1590,7 @@ static void CG_TrajectoryTouchPushTrigger(playerState_t* pm_ps, trajectory_trigg
     {
       VectorCopy(pm_ps->velocity, plus);
       VectorCopy(pm_ps->velocity, minus);
-      plus[2]  += velocityZ[2];
+      plus[2] += velocityZ[2];
       minus[2] -= velocityZ[2];
       if (VectorLength(plus) < VectorLength(minus)) VectorNegate(velocityZ, velocityZ);
     }
@@ -1537,7 +1604,7 @@ static void CG_TrajectoryTouchPushTrigger(playerState_t* pm_ps, trajectory_trigg
       plus[0] = pm_ps->velocity[0] + velocityXY[0];
       plus[1] = pm_ps->velocity[1] + velocityXY[1];
       plus[2] = 0.f;
-      theta = DotProduct(plus, pm_ps->velocity) / (VectorLength(plus) * VectorLength(pm_ps->velocity));
+      theta   = DotProduct(plus, pm_ps->velocity) / (VectorLength(plus) * VectorLength(pm_ps->velocity));
       if ((spawnflags & 0x40) && theta < 0.f)
       {
         pm_ps->velocity[0] = 0.f;
@@ -1564,7 +1631,7 @@ static void CG_TrajectoryTouchPushTrigger(playerState_t* pm_ps, trajectory_trigg
       plus[0] = 0.f;
       plus[1] = 0.f;
       plus[2] = pm_ps->velocity[2] + velocityZ[2];
-      theta = DotProduct(plus, pm_ps->velocity) / (VectorLength(plus) * VectorLength(pm_ps->velocity));
+      theta   = DotProduct(plus, pm_ps->velocity) / (VectorLength(plus) * VectorLength(pm_ps->velocity));
       if ((spawnflags & 0x40) && theta < 0.f)
       {
         pm_ps->velocity[2] = 0.f;
@@ -1592,7 +1659,11 @@ static void CG_TrajectoryTouchPushTrigger(playerState_t* pm_ps, trajectory_trigg
 // s_trajTriggers comment) - v1 scope, matching the accepted plan, is to highlight the touched
 // frame and stop there rather than guess at a landing spot.
 static qboolean CG_TrajectoryCheckTriggers(
-  playerState_t* pm_ps, vec3_t const mins, vec3_t const maxs, int frameIndex, qboolean* touchedTeleport)
+  playerState_t* pm_ps,
+  vec3_t const   mins,
+  vec3_t const   maxs,
+  int            frameIndex,
+  qboolean*      touchedTeleport)
 {
   int i;
 
@@ -1610,10 +1681,18 @@ static qboolean CG_TrajectoryCheckTriggers(
       {
         vec3_t const before = { pm_ps->velocity[0], pm_ps->velocity[1], pm_ps->velocity[2] };
         CG_TrajectoryTouchPushTrigger(pm_ps, trig, frameIndex);
-        trap_Print(vaf("traj-trigger-touch t=%d i=%d number=%d weapon=%d vBefore=(%.1f %.1f %.1f) vAfter=(%.1f %.1f %.1f)\n",
-          cg.time, frameIndex, trig->number, trig->weapon,
-          before[0], before[1], before[2],
-          pm_ps->velocity[0], pm_ps->velocity[1], pm_ps->velocity[2]));
+        trap_Print(vaf(
+          "traj-trigger-touch t=%d i=%d number=%d weapon=%d vBefore=(%.1f %.1f %.1f) vAfter=(%.1f %.1f %.1f)\n",
+          cg.time,
+          frameIndex,
+          trig->number,
+          trig->weapon,
+          before[0],
+          before[1],
+          before[2],
+          pm_ps->velocity[0],
+          pm_ps->velocity[1],
+          pm_ps->velocity[2]));
       }
       else
       {
@@ -1629,7 +1708,8 @@ static qboolean CG_TrajectoryCheckTriggers(
       *touchedTeleport = qtrue;
       if (trajectory_debug.integer)
       {
-        trap_Print(vaf("traj-trigger-touch t=%d i=%d number=%d (teleport, stopping)\n", cg.time, frameIndex, trig->number));
+        trap_Print(
+          vaf("traj-trigger-touch t=%d i=%d number=%d (teleport, stopping)\n", cg.time, frameIndex, trig->number));
       }
       return qfalse;
     }
@@ -1639,6 +1719,86 @@ static qboolean CG_TrajectoryCheckTriggers(
 }
 
 #define MAX_CLIP_PLANES 5
+
+// The first wall the latest PM_SlideMove call ran into (a plane too steep to stand on that is not a
+// ceiling), and where the player was when it did. PM_StepSlideMove reads this to tell "bumped the
+// floor while landing" from "bumped the side of something".
+static qboolean s_slideHitWall;
+static vec3_t   s_slideWallNormal;
+static vec3_t   s_slideWallOrigin;
+
+// What the step-up checker wants to know from a simulation run: the first time the predicted player
+// meets the side of a ledge, and whether PM_StepSlideMove carried him onto it. Filled in by
+// PM_StepSlideMove while `active`; CG_RunTrajectoryModel stops as soon as `found`.
+typedef struct
+{
+  qboolean active;
+  float    reach; // how far above the feet a ledge may be for a failed step-up to count
+  int      frame; // simulated frame being run
+  qboolean found;
+  qboolean stepped; // qtrue: stepped onto the ledge, speed kept. qfalse: ran into the wall below it
+  int      atFrame;
+  vec3_t   contact; // player origin where the wall was met
+  vec3_t   normal;  // of that wall
+  float    feetZ;   // bottom of the player box at that moment
+  float    topZ;    // height of the ledge's top
+} trajectory_stepup_t;
+static trajectory_stepup_t s_stepup;
+
+static void CG_TrajectoryTrace(
+  trace_t*     tr,
+  vec3_t const start,
+  vec3_t const end,
+  vec3_t const mins,
+  vec3_t const maxs,
+  int          brushmask);
+
+// Is there a ledge above the wall the player box met at `contact`: a walkable top no more than
+// `reach` above his feet? One point trace straight down, two units past the wall's face.
+static qboolean CG_StepupLedgeAbove(vec3_t const contact, vec3_t const normal, float feetZ, float reach, float* topZ)
+{
+  vec3_t  start, end;
+  trace_t trace;
+  float   nx = normal[0], ny = normal[1];
+  float   len = sqrtf(nx * nx + ny * ny);
+  float   support;
+
+  if (len < 0.1f) return qfalse;
+  nx /= len;
+  ny /= len;
+  // how far the box reaches toward the wall: its corner, for a wall that is not axial
+  support = 15.f * (fabsf(nx) + fabsf(ny));
+
+  VectorCopy(contact, start);
+  start[0] -= nx * (support + 2.125f);
+  start[1] -= ny * (support + 2.125f);
+  VectorCopy(start, end);
+  start[2] = feetZ + reach;
+  end[2]   = feetZ;
+  CG_TrajectoryTrace(&trace, start, end, vec3_origin, vec3_origin, MASK_PLAYERSOLID);
+  // starting in solid: the wall goes on above, there is no top within reach
+  if (trace.startsolid || trace.allsolid || trace.fraction == 1.f) return qfalse;
+  if (trace.plane.normal[2] < MIN_WALK_NORMAL) return qfalse;
+  *topZ = trace.endpos[2] - 0.125f; // a trace stops that far short of what it hits
+  return (qboolean)(*topZ > feetZ + 0.5f);
+}
+
+// The step-up checker's record of a wall met by PM_StepSlideMove - see trajectory_stepup_t.
+static void CG_StepupRecord(qboolean stepped, vec3_t const contact, vec3_t const normal, float feetZ, float topZ)
+{
+  if (!s_stepup.active || s_stepup.found) return;
+  if (!stepped && !CG_StepupLedgeAbove(contact, normal, feetZ, s_stepup.reach, &topZ))
+  {
+    return; // a plain wall: nothing to step onto, keep looking further along the path
+  }
+  s_stepup.found   = qtrue;
+  s_stepup.stepped = stepped;
+  s_stepup.atFrame = s_stepup.frame;
+  VectorCopy(contact, s_stepup.contact);
+  VectorCopy(normal, s_stepup.normal);
+  s_stepup.feetZ = feetZ;
+  s_stepup.topZ  = topZ;
+}
 
 static qboolean PM_SlideMove(playerState_t* pm_ps, pmove_t const* pm, pml_t* pml, qboolean gravity)
 {
@@ -1657,7 +1817,8 @@ static qboolean PM_SlideMove(playerState_t* pm_ps, pmove_t const* pm, pml_t* pml
   vec3_t  endVelocity;
   vec3_t  endClipVelocity;
 
-  numbumps = 4;
+  numbumps       = 4;
+  s_slideHitWall = qfalse;
 
   VectorCopy(pm_ps->velocity, primalVelocity);
 
@@ -1723,6 +1884,13 @@ static qboolean PM_SlideMove(playerState_t* pm_ps, pmove_t const* pm, pml_t* pml
     if (trace.fraction == 1)
     {
       break; // moved the entire distance
+    }
+
+    if (!s_slideHitWall && trace.plane.normal[2] < MIN_WALK_NORMAL && trace.plane.normal[2] > -MIN_WALK_NORMAL)
+    {
+      s_slideHitWall = qtrue;
+      VectorCopy(trace.plane.normal, s_slideWallNormal);
+      VectorCopy(pm_ps->origin, s_slideWallOrigin);
     }
 
     timeLeft -= timeLeft * trace.fraction;
@@ -1851,6 +2019,9 @@ static void PM_StepSlideMove(playerState_t* pm_ps, pmove_t const* pm, pml_t* pml
   trace_t trace;
   vec3_t  up, down;
   float   stepSize;
+  // mdd_stepup_checker: the wall the plain move ran into, if it was one
+  qboolean hitWall;
+  vec3_t   wallNormal, wallOrigin;
 
   VectorCopy(pm_ps->origin, startOrigin);
   VectorCopy(pm_ps->velocity, startVelocity);
@@ -1859,6 +2030,10 @@ static void PM_StepSlideMove(playerState_t* pm_ps, pmove_t const* pm, pml_t* pml
   {
     return; // we got exactly where we wanted to go first try
   }
+
+  hitWall = s_slideHitWall;
+  VectorCopy(s_slideWallNormal, wallNormal);
+  VectorCopy(s_slideWallOrigin, wallOrigin);
 
   VectorCopy(startOrigin, down);
   down[2] -= STEPSIZE;
@@ -1874,6 +2049,8 @@ static void PM_StepSlideMove(playerState_t* pm_ps, pmove_t const* pm, pml_t* pml
   {
     if (!(pm_ps->pm_flags & PMF_PROMODE) || pm_ps->velocity[2] > 370.f || pm_ps->stats[STAT_JUMPTIME] <= 0)
     {
+      // still rising: no step is tried, the wall has already taken the speed
+      if (hitWall) CG_StepupRecord(qfalse, wallOrigin, wallNormal, wallOrigin[2] + pm->mins[2], 0);
       return;
     }
   }
@@ -1885,6 +2062,7 @@ static void PM_StepSlideMove(playerState_t* pm_ps, pmove_t const* pm, pml_t* pml
   CG_TrajectoryTrace(&trace, startOrigin, up, pm->mins, pm->maxs, pm->tracemask);
   if (trace.allsolid)
   {
+    if (hitWall) CG_StepupRecord(qfalse, wallOrigin, wallNormal, wallOrigin[2] + pm->mins[2], 0);
     return; // can't step up
   }
 
@@ -1925,6 +2103,22 @@ static void PM_StepSlideMove(playerState_t* pm_ps, pmove_t const* pm, pml_t* pml
       // vz to 0" behavior known from play is this clip against the step's up-facing normal, not
       // an explicit assignment anywhere
       PM_ClipVelocity(pm_ps->velocity, trace.plane.normal, pm_ps->velocity, OVERCLIP);
+    }
+  }
+
+  // mdd_stepup_checker. Raised by the step the move either went on over the ledge and was set down
+  // on its top - that is the step-up, with the speed the move started with - or it met the wall
+  // again, because the ledge is more than a step above the feet.
+  if (hitWall)
+  {
+    if (s_slideHitWall)
+    {
+      CG_StepupRecord(qfalse, wallOrigin, wallNormal, wallOrigin[2] + pm->mins[2], 0);
+    }
+    else if (trace.fraction < 1.f && !trace.allsolid && trace.plane.normal[2] >= MIN_WALK_NORMAL)
+    {
+      CG_StepupRecord(
+        qtrue, wallOrigin, wallNormal, wallOrigin[2] + pm->mins[2], pm_ps->origin[2] + pm->mins[2] - 0.125f);
     }
   }
 }
@@ -1980,22 +2174,22 @@ static void CG_RunTrajectoryModel(
   static vec3_t  linePoints[TRAJECTORY_MAX_FRAMES];
   int            numLinePoints;
   qboolean       debugNextJumpFound;
-  qboolean const strafebot      = (qboolean)(model == TRAJECTORY_STRAFEBOT);
-  qboolean const accelModel     = (qboolean)(model == TRAJECTORY_ACCEL);
+  qboolean const strafebot  = (qboolean)(model == TRAJECTORY_STRAFEBOT);
+  qboolean const accelModel = (qboolean)(model == TRAJECTORY_ACCEL);
   // TRAJECTORY_TYPE_STATIC: sample at a world-pinned phase (phaseShift, shared across models,
   // see s_trajPhaseShift) instead of always step/2*step/3*step... - see that comment for why.
-  qboolean const staticMode     = (qboolean)((types & TRAJECTORY_TYPE_STATIC) != 0);
+  qboolean const staticMode = (qboolean)((types & TRAJECTORY_TYPE_STATIC) != 0);
   // See the trajectory_cache_t comment above s_trajCache: skip the whole re-simulation (and the
   // seed jitter it can introduce during demo playback at low timescale) when the seed's own
   // commandTime hasn't advanced since the last real recompute, and just redraw that cached
   // geometry instead. Debug dumps always force a real recompute - they're a manual diagnostic
   // aid, not performance-sensitive, and must keep reflecting a live run.
-  qboolean const      forceRecompute = (qboolean)(shouldDebugDump || shouldDebugNextJump ||
-                                                    shouldDebugChain || shouldDebugLive);
-  int const           cacheIdx       = strafebot ? 1 : (accelModel ? 2 : 0);
-  trajectory_cache_t* cache          = &s_trajCache[cacheIdx];
-  usercmd_t           liveCmd;
-  qboolean            liveCrouching;
+  qboolean const forceRecompute =
+    (qboolean)(shouldDebugDump || shouldDebugNextJump || shouldDebugChain || shouldDebugLive);
+  int const cacheIdx = s_trajCacheOverride >= 0 ? s_trajCacheOverride : (strafebot ? 1 : (accelModel ? 2 : 0));
+  trajectory_cache_t*     cache = &s_trajCache[cacheIdx];
+  usercmd_t               liveCmd;
+  qboolean                liveCrouching;
   trajectory_accel_plan_t accelPlan; // locked lazily by CG_HumanAccelWish's first call
 
   // Zero the whole struct, not just .locked - regime/t/side/pattern are never read while
@@ -2003,7 +2197,7 @@ static void CG_RunTrajectoryModel(
   // show garbage for t_locked on every passive classification, confusing to read.
   memset(&accelPlan, 0, sizeof(accelPlan));
 
-  pm_ps = *getPs();
+  pm_ps           = *getPs();
   seedCommandTime = pm_ps.commandTime;
 
   // Must reset: the seed above copies the LIVE player's own jumppad_ent/jumppad_frame, which
@@ -2034,7 +2228,7 @@ static void CG_RunTrajectoryModel(
     {
       trajectory_cached_box_t const* b = &cache->boxes[bi];
       vec3_t                         origin;
-      float*                         sampleColor = b->isTeleportFrame ? rgbaTrigger : (b->isJumpFrame ? rgbaJump : rgba);
+      float* sampleColor = b->isTeleportFrame ? rgbaTrigger : (b->isJumpFrame ? rgbaJump : rgba);
       VectorCopy(b->origin, origin);
       if ((b->isJumpFrame || b->isTeleportFrame) && (types & TRAJECTORY_TYPE_JUMP_BOXES))
       {
@@ -2081,6 +2275,8 @@ static void CG_RunTrajectoryModel(
     qboolean isJumpFrame     = qfalse;
     qboolean isTeleportFrame = qfalse;
 
+    s_stepup.frame = i;
+
     memset(&pml, 0, sizeof(pml));
     VectorCopy(pm_ps.velocity, pml.previous_velocity);
     // pml.forward/right/up are deliberately never computed here - nothing in this file's
@@ -2102,22 +2298,22 @@ static void CG_RunTrajectoryModel(
     PM_DropTimers(&pm_ps);
 
     // Jump-continuation: assume the player keeps auto-hopping rather than letting friction fade
-    // them to a stop on strafe-pad-like ground. Jump once grounded, then force a 1-frame release 
-    // before allowing the next one (PM_CheckJump's own PMF_JUMP_HELD gate requires upmove to 
-    // drop below 10 for at least one frame between jumps, or it silently refuses to jump again). 
+    // them to a stop on strafe-pad-like ground. Jump once grounded, then force a 1-frame release
+    // before allowing the next one (PM_CheckJump's own PMF_JUMP_HELD gate requires upmove to
+    // drop below 10 for at least one frame between jumps, or it silently refuses to jump again).
     // Driven by THIS frame's own freshly-traced pml.walking.
     //
     // Do NOT gate this on "ground state as of the previous frame's own GroundTrace" to reproduce
-    // 1-frame lag - tried it, made things worse (stairs unchanged, jump highlight was wrong, 
-    // new blinking/shaking artifacts in previously-stable spots). Only reintroduce from 
-    // confirmed per-frame data, not a plausible-sounding trace. Skipped entirely while 
-    // liveCrouching: a held crouch (cmd.upmove < 0) and a jump (cmd.upmove >= 10) can never 
-    // coexist in one command, and the crouch-hold assumption above already takes precedence 
+    // 1-frame lag - tried it, made things worse (stairs unchanged, jump highlight was wrong,
+    // new blinking/shaking artifacts in previously-stable spots). Only reintroduce from
+    // confirmed per-frame data, not a plausible-sounding trace. Skipped entirely while
+    // liveCrouching: a held crouch (cmd.upmove < 0) and a jump (cmd.upmove >= 10) can never
+    // coexist in one command, and the crouch-hold assumption above already takes precedence
     // for this whole predicted chain.
     if (!liveCrouching && jumpDelay == -1 && pml.walking)
     {
       // 10, not 127: the minimum PM_CheckJump accepts. Very optimistic for a human player.
-      // But this trajectory simulation does 1-frame jumps anyway, so it is already 
+      // But this trajectory simulation does 1-frame jumps anyway, so it is already
       // very optimistic anyway.
       pm.cmd.upmove = 10;
       jumpDelay     = 0;
@@ -2258,8 +2454,8 @@ static void CG_RunTrajectoryModel(
     // so a push trigger's velocity carries into the next frame's accel/friction/slide. Applies to
     // every model unconditionally - a map feature, not WASD-dependent like acceleration. A
     // teleport touch folds into stillMoving so it shares the allsolid-wedge break/draw path.
-    qboolean const keepSimulating =
-      CG_TrajectoryCheckTriggers(&pm_ps, pm.mins, pm.maxs, i, &isTeleportFrame) && stillMoving;
+    qboolean const keepSimulating = CG_TrajectoryCheckTriggers(&pm_ps, pm.mins, pm.maxs, i, &isTeleportFrame) &&
+                                    stillMoving;
 
     trap_SnapVector(pm_ps.velocity); // see the comment block above PM_DropTimers
 
@@ -2268,15 +2464,34 @@ static void CG_RunTrajectoryModel(
       trap_Print(vaf(
         "traj i=%d walk=%d jump=%d up=%d o=(%.1f %.1f %.1f) v=(%.1f %.1f %.1f) flags=0x%x "
         "time=%d ground=%d bump=%d frac=%.4f allsolid=%d\n",
-        i, pml.walking, isJumpFrame, pm.cmd.upmove, pm_ps.origin[0], pm_ps.origin[1], pm_ps.origin[2],
-        pm_ps.velocity[0], pm_ps.velocity[1], pm_ps.velocity[2], pm_ps.pm_flags, pm_ps.pm_time,
-        pm_ps.groundEntityNum, s_debugBumpCount, s_debugLastFraction, s_debugLastAllSolid));
+        i,
+        pml.walking,
+        isJumpFrame,
+        pm.cmd.upmove,
+        pm_ps.origin[0],
+        pm_ps.origin[1],
+        pm_ps.origin[2],
+        pm_ps.velocity[0],
+        pm_ps.velocity[1],
+        pm_ps.velocity[2],
+        pm_ps.pm_flags,
+        pm_ps.pm_time,
+        pm_ps.groundEntityNum,
+        s_debugBumpCount,
+        s_debugLastFraction,
+        s_debugLastAllSolid));
     }
     else if (shouldDebugNextJump && isJumpFrame && !debugNextJumpFound)
     {
       debugNextJumpFound = qtrue;
-      trap_Print(vaf("traj-jump t=%d m=%d i=%d o=(%.2f %.2f %.2f)\n",
-        cg.time, model, i, pm_ps.origin[0], pm_ps.origin[1], pm_ps.origin[2]));
+      trap_Print(vaf(
+        "traj-jump t=%d m=%d i=%d o=(%.2f %.2f %.2f)\n",
+        cg.time,
+        model,
+        i,
+        pm_ps.origin[0],
+        pm_ps.origin[1],
+        pm_ps.origin[2]));
     }
     else if (shouldDebugChain)
     {
@@ -2289,15 +2504,35 @@ static void CG_RunTrajectoryModel(
         "SB:%d velAngleDeg=%.6f vel2d=%.6f gain=%.6f cosD=%.6f deltaDeg=%.6f perAngle=%.6f "
         "viewYawBefore=%.6f yawShiftDeg=%.6f phaseOffsetDeg=%.6f sumA=%.6f sumB=%.6f "
         "rawDelta=%.6f angleDelta=%.6f viewYawAfter=%.6f\n",
-        i, pml.walking, isJumpFrame, pm.cmd.upmove,
-        pm_ps.origin[0], pm_ps.origin[1], pm_ps.origin[2],
-        pm_ps.velocity[0], pm_ps.velocity[1], pm_ps.velocity[2],
-        s_debugBumpCount, s_debugLastFraction, s_debugLastAllSolid, pm_ps.groundEntityNum,
-        s_strafebotDebug.valid, s_strafebotDebug.velAngleDeg, s_strafebotDebug.vel2d,
-        s_strafebotDebug.gain, s_strafebotDebug.cosD, s_strafebotDebug.deltaDeg, s_strafebotDebug.perAngle,
-        s_strafebotDebug.viewYawBefore, s_strafebotDebug.yawShiftDeg, s_strafebotDebug.phaseOffsetDeg,
-        s_strafebotDebug.sumA, s_strafebotDebug.sumB,
-        s_strafebotDebug.rawDelta, s_strafebotDebug.angleDelta, s_strafebotDebug.viewYawAfter));
+        i,
+        pml.walking,
+        isJumpFrame,
+        pm.cmd.upmove,
+        pm_ps.origin[0],
+        pm_ps.origin[1],
+        pm_ps.origin[2],
+        pm_ps.velocity[0],
+        pm_ps.velocity[1],
+        pm_ps.velocity[2],
+        s_debugBumpCount,
+        s_debugLastFraction,
+        s_debugLastAllSolid,
+        pm_ps.groundEntityNum,
+        s_strafebotDebug.valid,
+        s_strafebotDebug.velAngleDeg,
+        s_strafebotDebug.vel2d,
+        s_strafebotDebug.gain,
+        s_strafebotDebug.cosD,
+        s_strafebotDebug.deltaDeg,
+        s_strafebotDebug.perAngle,
+        s_strafebotDebug.viewYawBefore,
+        s_strafebotDebug.yawShiftDeg,
+        s_strafebotDebug.phaseOffsetDeg,
+        s_strafebotDebug.sumA,
+        s_strafebotDebug.sumB,
+        s_strafebotDebug.rawDelta,
+        s_strafebotDebug.angleDelta,
+        s_strafebotDebug.viewYawAfter));
     }
     else if (shouldDebugLive && i <= TRAJECTORY_DEBUG_LIVE_FRAMES)
     {
@@ -2306,14 +2541,28 @@ static void CG_RunTrajectoryModel(
         "SB:%d velAngleDeg=%.6f vel2d=%.6f deltaDeg=%.6f perAngle=%.6f "
         "viewYawBefore=%.6f yawShiftDeg=%.6f phaseOffsetDeg=%.6f sumA=%.6f sumB=%.6f "
         "rawDelta=%.6f angleDelta=%.6f viewYawAfter=%.6f\n",
-        i, pml.walking, pm.cmd.upmove,
-        pm_ps.origin[0], pm_ps.origin[1], pm_ps.origin[2],
-        pm_ps.velocity[0], pm_ps.velocity[1], pm_ps.velocity[2],
-        s_strafebotDebug.valid, s_strafebotDebug.velAngleDeg, s_strafebotDebug.vel2d,
-        s_strafebotDebug.deltaDeg, s_strafebotDebug.perAngle,
-        s_strafebotDebug.viewYawBefore, s_strafebotDebug.yawShiftDeg, s_strafebotDebug.phaseOffsetDeg,
-        s_strafebotDebug.sumA, s_strafebotDebug.sumB,
-        s_strafebotDebug.rawDelta, s_strafebotDebug.angleDelta, s_strafebotDebug.viewYawAfter));
+        i,
+        pml.walking,
+        pm.cmd.upmove,
+        pm_ps.origin[0],
+        pm_ps.origin[1],
+        pm_ps.origin[2],
+        pm_ps.velocity[0],
+        pm_ps.velocity[1],
+        pm_ps.velocity[2],
+        s_strafebotDebug.valid,
+        s_strafebotDebug.velAngleDeg,
+        s_strafebotDebug.vel2d,
+        s_strafebotDebug.deltaDeg,
+        s_strafebotDebug.perAngle,
+        s_strafebotDebug.viewYawBefore,
+        s_strafebotDebug.yawShiftDeg,
+        s_strafebotDebug.phaseOffsetDeg,
+        s_strafebotDebug.sumA,
+        s_strafebotDebug.sumB,
+        s_strafebotDebug.rawDelta,
+        s_strafebotDebug.angleDelta,
+        s_strafebotDebug.viewYawAfter));
     }
 
     if (collectLine)
@@ -2351,7 +2600,7 @@ static void CG_RunTrajectoryModel(
       {
         trajectory_cached_box_t* b = &cache->boxes[cache->numBoxes++];
         VectorCopy(pm_ps.origin, b->origin);
-        b->ducked         = ducked;
+        b->ducked          = ducked;
         b->isJumpFrame     = isJumpFrame;
         b->isTeleportFrame = isTeleportFrame;
       }
@@ -2361,6 +2610,8 @@ static void CG_RunTrajectoryModel(
     // was already collected above (still valid), only further frames (wedged OR past a teleport
     // entrance, see keepSimulating) are skipped.
     if (!keepSimulating) break;
+    // the step-up checker's run has what it came for
+    if (s_stepup.active && s_stepup.found) break;
   }
 
   if (collectLine)
@@ -2372,12 +2623,12 @@ static void CG_RunTrajectoryModel(
   // simulation was seeded from - nothing in this simulation ever writes playerState_t.commandTime
   // (only real engine Pmove/usercmd processing does), so it's stable as a "still the same server
   // command" cache key even though pm_ps itself has since been mutated by the simulation above.
-  cache->valid          = qtrue;
-  cache->commandTime    = seedCommandTime;
+  cache->valid       = qtrue;
+  cache->commandTime = seedCommandTime;
   // Copy only numLinePoints, not the whole fixed-size buffer - avoids a full-size memcpy when
   // frames is far below TRAJECTORY_MAX_FRAMES, the common case.
   memcpy(cache->linePoints, linePoints, (size_t)numLinePoints * sizeof(linePoints[0]));
-  cache->numLinePoints  = numLinePoints;
+  cache->numLinePoints = numLinePoints;
 }
 
 // Mirrors CG_RunTrajectoryModel's own cache-hit condition, checked per model before gathering
@@ -2423,11 +2674,14 @@ static void CG_DrawPlayerTrajectory(void)
   // Diagnostic (any nonzero mdd_player_trajectory_debug): prints only on PMF_JUMP_HELD
   // transitions as seen from THIS sampling point - a couple of lines per hop, self-throttled
   // by nature. The rising edge fires reliably on every jump.
-  if (trajectory_debug.integer &&
-      (qboolean)((pm_ps.pm_flags & PMF_JUMP_HELD) != 0) != s_wasLiveJumpHeld)
+  if (trajectory_debug.integer && (qboolean)((pm_ps.pm_flags & PMF_JUMP_HELD) != 0) != s_wasLiveJumpHeld)
   {
-    trap_Print(vaf("traj-live t=%d flags=0x%x held %d->%d pm_type=%d\n",
-      cg.time, pm_ps.pm_flags, s_wasLiveJumpHeld, (pm_ps.pm_flags & PMF_JUMP_HELD) != 0,
+    trap_Print(vaf(
+      "traj-live t=%d flags=0x%x held %d->%d pm_type=%d\n",
+      cg.time,
+      pm_ps.pm_flags,
+      s_wasLiveJumpHeld,
+      (pm_ps.pm_flags & PMF_JUMP_HELD) != 0,
       pm_ps.pm_type));
   }
 
@@ -2449,8 +2703,13 @@ static void CG_DrawPlayerTrajectory(void)
     s_liveJumpCommandTime = pm_ps.commandTime;
     if (trajectory_debug.integer)
     {
-      trap_Print(vaf("traj-live JUMP latched t=%d ct=%d o=(%.1f %.1f %.1f)\n",
-        cg.time, pm_ps.commandTime, pm_ps.origin[0], pm_ps.origin[1], pm_ps.origin[2]));
+      trap_Print(vaf(
+        "traj-live JUMP latched t=%d ct=%d o=(%.1f %.1f %.1f)\n",
+        cg.time,
+        pm_ps.commandTime,
+        pm_ps.origin[0],
+        pm_ps.origin[1],
+        pm_ps.origin[2]));
     }
   }
   s_wasLiveJumpHeld = (qboolean)((pm_ps.pm_flags & PMF_JUMP_HELD) != 0);
@@ -2498,8 +2757,7 @@ static void CG_DrawPlayerTrajectory(void)
   shouldDebugLive     = qfalse;
   shouldDebugTiming   = qfalse;
   shouldDebugEntities = qfalse;
-  if (trajectory_debug.integer != TRAJECTORY_DEBUG_OFF &&
-      cg.time - s_debugLastDumpTime >= TRAJECTORY_DEBUG_INTERVAL_MS)
+  if (trajectory_debug.integer != TRAJECTORY_DEBUG_OFF && cg.time - s_debugLastDumpTime >= TRAJECTORY_DEBUG_INTERVAL_MS)
   {
     s_debugLastDumpTime = cg.time;
     shouldDebugDump     = (qboolean)(trajectory_debug.integer == TRAJECTORY_DEBUG_FULL);
@@ -2508,7 +2766,7 @@ static void CG_DrawPlayerTrajectory(void)
     shouldDebugEntities = (qboolean)(trajectory_debug.integer == TRAJECTORY_DEBUG_ENTITIES);
     // Any nonzero debug mode also gets a timing line at this same cadence, regardless of which
     // mode - measuring entity-tracing cost doesn't need a dedicated mode of its own.
-    shouldDebugTiming   = qtrue;
+    shouldDebugTiming = qtrue;
   }
 
   // Advance the shared STATIC-mode phase shift by however many physics ticks (8ms each) passed
@@ -2518,8 +2776,8 @@ static void CG_DrawPlayerTrajectory(void)
   // backward commandTime jump (new map load, demo seek) ever producing a negative shift.
   {
     int const deltaTicks = (pm_ps.commandTime - s_trajPhaseLastCommandTime) / 8;
-    s_trajPhaseShift = ((s_trajPhaseShift + deltaTicks) % TRAJECTORY_MAX_FRAMES +
-                         TRAJECTORY_MAX_FRAMES) % TRAJECTORY_MAX_FRAMES;
+    s_trajPhaseShift =
+      ((s_trajPhaseShift + deltaTicks) % TRAJECTORY_MAX_FRAMES + TRAJECTORY_MAX_FRAMES) % TRAJECTORY_MAX_FRAMES;
     s_trajPhaseLastCommandTime = pm_ps.commandTime;
   }
 
@@ -2532,19 +2790,18 @@ static void CG_DrawPlayerTrajectory(void)
   // s_trajEntities comment). Wrapped in real trap_Milliseconds() timing, printed alongside the
   // other throttled debug output.
   {
-    int const      timeBefore      = shouldDebugTiming ? trap_Milliseconds() : 0;
+    int const timeBefore = shouldDebugTiming ? trap_Milliseconds() : 0;
     // Only gather if at least one active model will actually recompute this frame - see
     // CG_TrajectoryCacheStale. forceRecompute mirrors CG_RunTrajectoryModel's own derivation,
     // computed here too since this needs it before calling into that function.
-    qboolean const forceRecompute  = (qboolean)(shouldDebugDump || shouldDebugNextJump ||
-                                                  shouldDebugChain || shouldDebugLive);
-    qboolean const needsRecompute  =
-      ((trajectory_strafe_modes.integer & TRAJECTORY_PASSIVE) &&
-        CG_TrajectoryCacheStale(0, forceRecompute, pm_ps.commandTime)) ||
-      ((trajectory_strafe_modes.integer & TRAJECTORY_ACCEL) &&
-        CG_TrajectoryCacheStale(2, forceRecompute, pm_ps.commandTime)) ||
-      ((trajectory_strafe_modes.integer & TRAJECTORY_STRAFEBOT) &&
-        CG_TrajectoryCacheStale(1, forceRecompute, pm_ps.commandTime));
+    qboolean const forceRecompute =
+      (qboolean)(shouldDebugDump || shouldDebugNextJump || shouldDebugChain || shouldDebugLive);
+    qboolean const needsRecompute = ((trajectory_strafe_modes.integer & TRAJECTORY_PASSIVE) &&
+                                     CG_TrajectoryCacheStale(0, forceRecompute, pm_ps.commandTime)) ||
+                                    ((trajectory_strafe_modes.integer & TRAJECTORY_ACCEL) &&
+                                     CG_TrajectoryCacheStale(2, forceRecompute, pm_ps.commandTime)) ||
+                                    ((trajectory_strafe_modes.integer & TRAJECTORY_STRAFEBOT) &&
+                                     CG_TrajectoryCacheStale(1, forceRecompute, pm_ps.commandTime));
 
     s_trajWorldTraceCount  = 0;
     s_trajEntityTraceCount = 0;
@@ -2556,7 +2813,17 @@ static void CG_DrawPlayerTrajectory(void)
     if (trajectory_strafe_modes.integer & TRAJECTORY_PASSIVE)
     {
       ParseVec(trajectory_rgba_passive.string, rgba, 4);
-      CG_RunTrajectoryModel(TRAJECTORY_PASSIVE, frames, step, types, rgba, shouldDebugDump, shouldDebugNextJump, qfalse, qfalse, effectivePhaseShift);
+      CG_RunTrajectoryModel(
+        TRAJECTORY_PASSIVE,
+        frames,
+        step,
+        types,
+        rgba,
+        shouldDebugDump,
+        shouldDebugNextJump,
+        qfalse,
+        qfalse,
+        effectivePhaseShift);
     }
     if (trajectory_strafe_modes.integer & TRAJECTORY_ACCEL)
     {
@@ -2568,7 +2835,17 @@ static void CG_DrawPlayerTrajectory(void)
       // CG_HumanAccelWish's percentage branch too) - useful for verifying this model the same way
       // every other patch this session was verified, not just eyeballing it in-game.
       ParseVec(trajectory_rgba_accel.string, rgba, 4);
-      CG_RunTrajectoryModel(TRAJECTORY_ACCEL, frames, step, types, rgba, shouldDebugDump, shouldDebugNextJump, shouldDebugChain, shouldDebugLive, effectivePhaseShift);
+      CG_RunTrajectoryModel(
+        TRAJECTORY_ACCEL,
+        frames,
+        step,
+        types,
+        rgba,
+        shouldDebugDump,
+        shouldDebugNextJump,
+        shouldDebugChain,
+        shouldDebugLive,
+        effectivePhaseShift);
     }
     if (trajectory_strafe_modes.integer & TRAJECTORY_STRAFEBOT)
     {
@@ -2578,21 +2855,248 @@ static void CG_DrawPlayerTrajectory(void)
       // numerically identical to the passive model for those patterns, so the model always runs
       // here and the fallback does the rest.
       ParseVec(trajectory_rgba_strafebot.string, rgba, 4);
-      CG_RunTrajectoryModel(TRAJECTORY_STRAFEBOT, frames, step, types, rgba, shouldDebugDump, shouldDebugNextJump, shouldDebugChain, shouldDebugLive, effectivePhaseShift);
+      CG_RunTrajectoryModel(
+        TRAJECTORY_STRAFEBOT,
+        frames,
+        step,
+        types,
+        rgba,
+        shouldDebugDump,
+        shouldDebugNextJump,
+        shouldDebugChain,
+        shouldDebugLive,
+        effectivePhaseShift);
     }
 
     if (shouldDebugTiming)
     {
-      trap_Print(vaf("traj-timing t=%d ms=%d entities=%d worldTraces=%d entityTraces=%d allSolid=%d\n",
-        cg.time, trap_Milliseconds() - timeBefore, s_trajNumEntities,
-        s_trajWorldTraceCount, s_trajEntityTraceCount, s_trajAllSolidCount));
+      trap_Print(vaf(
+        "traj-timing t=%d ms=%d entities=%d worldTraces=%d entityTraces=%d allSolid=%d\n",
+        cg.time,
+        trap_Milliseconds() - timeBefore,
+        s_trajNumEntities,
+        s_trajWorldTraceCount,
+        s_trajEntityTraceCount,
+        s_trajAllSolidCount));
     }
   }
 }
 
+/*
+  mdd_stepup_checker
+
+  Runs the trajectory prediction mdd_stepup_frames ahead and looks for the first time the predicted
+  player meets the side of a ledge (CG_StepupRecord, called from PM_StepSlideMove):
+
+    stepped   the move was raised by the step height, went on over the ledge and was set down on
+              its top. That is the step-up that keeps the speed: the ledge is marked in
+              mdd_stepup_rgba_ok.
+    blocked   no step was tried (still rising) or the raised move met the wall again (the top is
+              more than a step above the feet): the wall takes the speed. With mdd_stepup_checker 2
+              the ledge is marked in mdd_stepup_rgba_fail, pulsing; with 1 nothing is drawn.
+
+  A wall with no top within mdd_stepup_ledge_height of the feet is not a ledge and is passed over.
+
+  The mark is a beam along the ledge's top edge, mdd_stepup_length long, centred where the player is
+  now (moved along the edge only as far as needed to keep the predicted point of contact on it) and
+  cut off where the ledge ends.
+
+  The prediction is redone when a new usercmd has been run, as for the drawn trajectory; in between
+  the same mark is drawn again.
+*/
+typedef struct
+{
+  qboolean valid;
+  int      commandTime;
+  qboolean show;
+  qboolean stepped;
+  vec3_t   a, b;
+  // for mdd_stepup_debug
+  int   frame;
+  float below; // how far the feet were below the ledge's top at contact
+} stepup_mark_t;
+static stepup_mark_t s_stepupMark;
+static int           s_stepupLastPrinted = -1;
+
+// Is the ledge still there at `t` along its edge: a top at the same height just behind the edge?
+static qboolean CG_StepupLedgeAt(vec3_t const edge, vec3_t const dir, vec3_t const inward, float t)
+{
+  vec3_t  start, end;
+  trace_t trace;
+
+  VectorMA(edge, t, dir, start);
+  VectorMA(start, 2.f, inward, start);
+  VectorCopy(start, end);
+  start[2] += 4.f;
+  end[2] -= 4.f;
+  CG_TrajectoryTrace(&trace, start, end, vec3_origin, vec3_origin, MASK_PLAYERSOLID);
+  if (trace.startsolid || trace.allsolid || trace.fraction == 1.f) return qfalse;
+  return (qboolean)(fabsf(trace.endpos[2] - 0.125f - edge[2]) < 1.f);
+}
+
+static void CG_StepupFind(playerState_t const* ps)
+{
+  int      frames = stepup_frames.integer;
+  int      model;
+  vec4_t   unused = { 0, 0, 0, 0 };
+  float    nx, ny, len, support, half, centre, lo, hi, t;
+  vec3_t   edge, dir, inward;
+  qboolean wanted;
+
+  s_stepupMark.valid       = qtrue;
+  s_stepupMark.commandTime = ps->commandTime;
+  s_stepupMark.show        = qfalse;
+
+  if (frames < 1) frames = 1;
+  if (frames > TRAJECTORY_MAX_FRAMES) frames = TRAJECTORY_MAX_FRAMES;
+  model = stepup_model.integer == 0 ? TRAJECTORY_PASSIVE
+                                    : (stepup_model.integer == 2 ? TRAJECTORY_STRAFEBOT : TRAJECTORY_ACCEL);
+
+  // movers and triggers, as the drawn trajectory gathers them before a run
+  CG_GatherTrajectoryEntities(qfalse);
+  CG_GatherTrajectoryTriggers(qfalse);
+
+  memset(&s_stepup, 0, sizeof(s_stepup));
+  s_stepup.active     = qtrue;
+  s_stepup.reach      = stepup_ledge_height.value > STEPSIZE ? stepup_ledge_height.value : STEPSIZE;
+  s_trajCacheOverride = TRAJECTORY_CACHE_STEPUP;
+  s_trajCache[TRAJECTORY_CACHE_STEPUP].valid = qfalse; // always a real run: this function is the cache
+  // step = frames + 1: no sample is "on step", so nothing but jump frames is stored; types 0: nothing drawn
+  CG_RunTrajectoryModel(model, frames, frames + 1, 0, unused, qfalse, qfalse, qfalse, qfalse, 0);
+  s_trajCacheOverride = -1;
+  s_stepup.active     = qfalse;
+
+  if (!s_stepup.found) return;
+  wanted               = (qboolean)(s_stepup.stepped || stepup_checker.integer >= STEPUP_BOTH);
+  s_stepupMark.stepped = s_stepup.stepped;
+  s_stepupMark.frame   = s_stepup.atFrame;
+  s_stepupMark.below   = s_stepup.topZ - s_stepup.feetZ;
+  if (!wanted) return;
+
+  // the edge: where the wall's face meets the ledge's top, through the point of contact
+  nx  = s_stepup.normal[0];
+  ny  = s_stepup.normal[1];
+  len = sqrtf(nx * nx + ny * ny);
+  if (len < 0.1f) return;
+  nx /= len;
+  ny /= len;
+  support = 15.f * (fabsf(nx) + fabsf(ny));
+  VectorSet(inward, -nx, -ny, 0);
+  VectorSet(dir, -ny, nx, 0);
+  VectorCopy(s_stepup.contact, edge);
+  edge[0] -= nx * (support + 0.125f);
+  edge[1] -= ny * (support + 0.125f);
+  edge[2] = s_stepup.topZ;
+
+  // centred on the player, but never so far along that the point of contact (t = 0) falls off it
+  half = stepup_length.value * 0.5f;
+  if (half < 8.f) half = 8.f;
+  centre = (ps->origin[0] - edge[0]) * dir[0] + (ps->origin[1] - edge[1]) * dir[1];
+  if (half > 16.f)
+  {
+    if (centre > half - 16.f) centre = half - 16.f;
+    if (centre < -(half - 16.f)) centre = -(half - 16.f);
+  }
+  else
+  {
+    centre = 0;
+  }
+
+  // cut off where the ledge ends, walking out from the point of contact
+  lo = 0;
+  hi = 0;
+  for (t = 8.f; t <= centre + half + 7.9f; t += 8.f)
+  {
+    if (!CG_StepupLedgeAt(edge, dir, inward, t)) break;
+    hi = t;
+  }
+  for (t = -8.f; t >= centre - half - 7.9f; t -= 8.f)
+  {
+    if (!CG_StepupLedgeAt(edge, dir, inward, t)) break;
+    lo = t;
+  }
+  if (hi > centre + half) hi = centre + half;
+  if (lo < centre - half) lo = centre - half;
+  if (hi - lo < 4.f)
+  {
+    // a ledge narrower than the sampling: mark the player's width of it
+    lo = -15.f;
+    hi = 15.f;
+  }
+
+  // a unit out from the face and above the top, so the beam is covered by neither
+  VectorMA(edge, lo, dir, s_stepupMark.a);
+  VectorMA(edge, hi, dir, s_stepupMark.b);
+  s_stepupMark.a[0] += nx;
+  s_stepupMark.a[1] += ny;
+  s_stepupMark.a[2] += 1.f;
+  s_stepupMark.b[0] += nx;
+  s_stepupMark.b[1] += ny;
+  s_stepupMark.b[2] += 1.f;
+  s_stepupMark.show = qtrue;
+}
+
+static void CG_DrawStepupChecker(void)
+{
+  playerState_t const* ps = getPs();
+  refEntity_t          beam;
+  vec4_t               rgba;
+  float                pulse;
+  qhandle_t            shader;
+
+  if (ps->pm_type != PM_NORMAL || VectorLength(ps->velocity) < 1.f)
+  {
+    s_stepupMark.valid = qfalse;
+    return;
+  }
+
+  if (!s_stepupMark.valid || s_stepupMark.commandTime != ps->commandTime) CG_StepupFind(ps);
+
+  if (stepup_debug.integer)
+  {
+    // one line when the verdict changes, not one per frame
+    int const state = !s_stepup.found ? 0 : (s_stepupMark.stepped ? 1 : 2);
+    if (state != s_stepupLastPrinted)
+    {
+      s_stepupLastPrinted = state;
+      if (state == 0)
+        trap_Print(vaf("^5[stepup] t=%d nothing ahead\n", cg.time));
+      else
+        trap_Print(vaf(
+          "^5[stepup] t=%d %s in %d frames: feet %.1f below the top of the ledge at %.0f\n",
+          cg.time,
+          state == 1 ? "^2step-up^5" : "^1wall^5",
+          s_stepupMark.frame,
+          s_stepupMark.below,
+          s_stepup.topZ));
+    }
+  }
+
+  if (!s_stepupMark.show) return;
+
+  ParseVec(s_stepupMark.stepped ? stepup_rgba_ok.string : stepup_rgba_fail.string, rgba, 4);
+  pulse = s_stepupMark.stepped ? stepup_pulse_ok.value : stepup_pulse_fail.value;
+  if (pulse > 0)
+  {
+    // between about a third and full brightness, `pulse` times a second
+    float const phase = (float)(trap_Milliseconds() % 100000) * 0.001f * pulse;
+    rgba[3] *= 0.3f + 0.7f * (0.5f + 0.5f * sinf(phase * 2.f * (float)M_PI));
+  }
+
+  shader = trap_R_RegisterShader(stepup_shader.string);
+  if (!shader) return;
+  memset(&beam, 0, sizeof(beam));
+  beam.reType       = RT_RAIL_CORE;
+  beam.customShader = shader;
+  AxisClear(beam.axis);
+  rgba_to_bytes(rgba, beam.shaderRGBA);
+  VectorCopy(s_stepupMark.a, beam.oldorigin);
+  VectorCopy(s_stepupMark.b, beam.origin);
+  trap_R_AddRefEntityToScene(&beam);
+}
+
 void draw_player_trajectory(void)
 {
-  if (!trajectory_strafe_modes.integer) return;
-
-  CG_DrawPlayerTrajectory();
+  if (trajectory_strafe_modes.integer) CG_DrawPlayerTrajectory();
+  if (stepup_checker.integer > STEPUP_OFF) CG_DrawStepupChecker();
 }

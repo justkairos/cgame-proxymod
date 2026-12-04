@@ -1,0 +1,36 @@
+==========================
+CVAR: mdd_stepup_rgba_fail
+==========================
+
+1. Information
+2. Usage examples
+3. See also
+
+------------------------------------
+mdd_stepup_rgba_fail <r> <g> <b> <a>
+------------------------------------
+
+--------------
+1. Information
+--------------
+Colour of the line for a ledge whose wall you are going to hit.
+
+Red, green, blue and alpha from 0 to 1 for the line mdd_stepup_checker 2 draws when the wall is going to stop you. Default cherry red.
+
+Default: ".87 .05 .2 1"   Added: 2026-10-27 (written 2026-08-28 by akuzmichov)
+
+-----------------
+2. Usage examples
+-----------------
+mdd_stepup_rgba_fail .87 .05 .2 1
+    Default, cherry.
+
+mdd_stepup_rgba_fail 1 .5 0 1
+    Orange.
+
+-----------
+3. See also
+-----------
+mdd_stepup_checker, mdd_stepup_rgba_ok, mdd_stepup_pulse_fail
+mdd_help mdd for the overview.
+

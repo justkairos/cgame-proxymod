@@ -1,0 +1,36 @@
+========================
+CVAR: mdd_stepup_rgba_ok
+========================
+
+1. Information
+2. Usage examples
+3. See also
+
+----------------------------------
+mdd_stepup_rgba_ok <r> <g> <b> <a>
+----------------------------------
+
+--------------
+1. Information
+--------------
+Colour of the step-up line.
+
+Red, green, blue and alpha from 0 to 1 for the line drawn when you are going to step up. Default lime.
+
+Default: ".2 1 0 1"   Added: 2026-10-27 (written 2026-08-28 by akuzmichov)
+
+-----------------
+2. Usage examples
+-----------------
+mdd_stepup_rgba_ok .2 1 0 1
+    Default, lime.
+
+mdd_stepup_rgba_ok 0 1 1 1
+    Cyan.
+
+-----------
+3. See also
+-----------
+mdd_stepup_checker, mdd_stepup_rgba_fail, mdd_stepup_pulse_ok
+mdd_help mdd for the overview.
+

@@ -1,0 +1,63 @@
+========================
+CVAR: mdd_stepup_checker
+========================
+
+1. Information
+2. What counts as a step-up
+3. The line
+4. Notes
+5. Usage examples
+6. See also
+
+--------------------------
+mdd_stepup_checker <0|1|2>
+--------------------------
+
+--------------
+1. Information
+--------------
+Marks the ledge ahead that you are going to step up onto, or going to hit the side of.
+
+Predicts your movement mdd_stepup_frames ahead, as the player trajectory does, and looks for the first time your hitbox meets the side of a ledge.
+
+0: off.
+1: if you are going to step up onto the ledge, keeping your speed, a lime line is drawn along the ledge's edge. If you are going to hit the wall below it instead, nothing is drawn.
+2: the same, and when you are going to hit the wall the line is drawn in cherry red, pulsing.
+
+Default: "0"   Added: 2026-10-27 (written 2026-08-28 by akuzmichov)
+
+---------------------------
+2. What counts as a step-up
+---------------------------
+The game lifts you onto a ledge when your feet are no more than 18 units below its top as you reach its side, and you are not moving upward any more at the end of that frame. Then the move carries on over the ledge with the speed it had. Still rising, or more than 18 units below, the wall stops you: that is the red line. In CPM a step is also taken while rising during the double-jump window; the prediction knows that.
+
+A wall whose top is more than mdd_stepup_ledge_height above your feet is a wall, not a ledge, and gets no line in either mode. Clearing the ledge without touching its side is not a step-up either: no line.
+
+-----------
+3. The line
+-----------
+mdd_stepup_length long (128), on the ledge's top edge, centred on where you are now and moving along the ledge with you. It is shifted only as far as needed to keep the predicted point of contact on it, and cut off where the ledge ends. Colours: mdd_stepup_rgba_ok and mdd_stepup_rgba_fail. Pulsing: mdd_stepup_pulse_ok (0, solid) and mdd_stepup_pulse_fail (3 times a second). Shader: mdd_stepup_shader.
+
+--------
+4. Notes
+--------
+The prediction assumes the input mdd_stepup_model says (by default your current input) and, like the player trajectory, that you jump on every landing. It works with mdd_player_trajectory_strafe_modes 0: the trajectory does not have to be drawn. mdd_stepup_debug 1 prints the verdict whenever it changes.
+
+-----------------
+5. Usage examples
+-----------------
+mdd_stepup_checker 1
+    Green line on the ledge when the step-up is on.
+
+mdd_stepup_checker 2
+    Green when it is on, pulsing red when you are about to hit the wall.
+
+mdd_stepup_checker 2; mdd_stepup_pulse_fail 0
+    Both lines solid.
+
+-----------
+6. See also
+-----------
+mdd_stepup_frames, mdd_stepup_model, mdd_stepup_length, mdd_stepup_ledge_height, mdd_stepup_rgba_ok, mdd_stepup_rgba_fail, mdd_stepup_pulse_ok, mdd_stepup_pulse_fail, mdd_stepup_shader, mdd_stepup_debug, mdd_player_trajectory_strafe_modes
+mdd_help mdd for the overview.
+

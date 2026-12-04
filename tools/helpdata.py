@@ -1389,3 +1389,137 @@ E(name="mdd_player_trajectory_debug", kind="cvar", group="trajectory", default="
   examples=[("logfile 2; mdd_player_trajectory_debug 2", "Log the timing line to see what the prediction costs on this map."),
             ("mdd_player_trajectory_debug 0", "Off.")],
   related=["mdd_player_trajectory_frames", "mdd_player_trajectory_trace_entities"])
+
+# --------------------------------------------------------------------------------------------- step-up checker
+STEPUP_SEE = ["mdd_stepup_checker"]
+
+E(name="mdd_stepup_checker", kind="cvar", group="trajectory", default="0",
+  usage=["mdd_stepup_checker <0|1|2>"],
+  summary="Marks the ledge ahead that you are going to step up onto, or going to hit the side of.",
+  sections=[
+    ("Information",
+     "Predicts your movement mdd_stepup_frames ahead, as the player trajectory does, and looks for the first time "
+     "your hitbox meets the side of a ledge.\n\n"
+     "0: off.\n"
+     "1: if you are going to step up onto the ledge, keeping your speed, a lime line is drawn along the ledge's "
+     "edge. If you are going to hit the wall below it instead, nothing is drawn.\n"
+     "2: the same, and when you are going to hit the wall the line is drawn in cherry red, pulsing."),
+    ("What counts as a step-up",
+     "The game lifts you onto a ledge when your feet are no more than 18 units below its top as you reach its side, "
+     "and you are not moving upward any more at the end of that frame. Then the move carries on over the ledge with "
+     "the speed it had. Still rising, or more than 18 units below, the wall stops you: that is the red line. "
+     "In CPM a step is also taken while rising during the double-jump window; the prediction knows that.\n\n"
+     "A wall whose top is more than mdd_stepup_ledge_height above your feet is a wall, not a ledge, and gets no "
+     "line in either mode. Clearing the ledge without touching its side is not a step-up either: no line."),
+    ("The line",
+     "mdd_stepup_length long (128), on the ledge's top edge, centred on where you are now and moving along the "
+     "ledge with you. It is shifted only as far as needed to keep the predicted point of contact on it, and cut "
+     "off where the ledge ends. Colours: mdd_stepup_rgba_ok and mdd_stepup_rgba_fail. Pulsing: mdd_stepup_pulse_ok "
+     "(0, solid) and mdd_stepup_pulse_fail (3 times a second). Shader: mdd_stepup_shader."),
+    ("Notes",
+     "The prediction assumes the input mdd_stepup_model says (by default your current input) and, like "
+     "the player trajectory, that you jump on every landing. It works with mdd_player_trajectory_strafe_modes 0: "
+     "the trajectory does not have to be drawn. mdd_stepup_debug 1 prints the verdict whenever it changes."),
+  ],
+  examples=[("mdd_stepup_checker 1", "Green line on the ledge when the step-up is on."),
+            ("mdd_stepup_checker 2", "Green when it is on, pulsing red when you are about to hit the wall."),
+            ("mdd_stepup_checker 2; mdd_stepup_pulse_fail 0", "Both lines solid.")],
+  related=["mdd_stepup_frames", "mdd_stepup_model", "mdd_stepup_length", "mdd_stepup_ledge_height",
+           "mdd_stepup_rgba_ok", "mdd_stepup_rgba_fail", "mdd_stepup_pulse_ok", "mdd_stepup_pulse_fail",
+           "mdd_stepup_shader", "mdd_stepup_debug", "mdd_player_trajectory_strafe_modes"])
+
+E(name="mdd_stepup_frames", kind="cvar", group="trajectory", default="270",
+  usage=["mdd_stepup_frames <count>"],
+  summary="How many frames ahead mdd_stepup_checker looks for a ledge.",
+  sections=[("Information",
+             "Number of simulated frames (8 ms each) the step-up checker predicts. Default 270, a little over two "
+             "seconds, capped at 2000. The prediction stops at the first ledge it finds, so a high value only "
+             "costs time when there is nothing ahead. Lower it if the line shows up for ledges you don't care "
+             "about yet.")],
+  examples=[("mdd_stepup_frames 270", "Default."),
+            ("mdd_stepup_frames 60", "Only ledges you reach within half a second.")],
+  related=STEPUP_SEE + ["mdd_player_trajectory_frames"])
+
+E(name="mdd_stepup_model", kind="cvar", group="trajectory", default="1",
+  usage=["mdd_stepup_model <0|1|2>"],
+  summary="Which input mdd_stepup_checker assumes you keep giving.",
+  sections=[("Information",
+             "0: none. You only coast and fall.\n"
+             "1: your current input: you keep aiming at the same relative position inside the accel zone as now "
+             "(the player trajectory's accel model). Default.\n"
+             "2: the strafebot's ideal strafing.")],
+  examples=[("mdd_stepup_model 1", "Default: what happens if you keep doing what you are doing."),
+            ("mdd_stepup_model 0", "What happens if you let go of everything.")],
+  related=STEPUP_SEE + ["mdd_player_trajectory_strafe_modes"])
+
+E(name="mdd_stepup_length", kind="cvar", group="trajectory", default="128",
+  usage=["mdd_stepup_length <units>"],
+  summary="Length of the line mdd_stepup_checker draws on the ledge.",
+  sections=[("Information",
+             "Length of the line in units, half to each side of you along the ledge's edge. It is shorter where the "
+             "ledge ends sooner. Values below 16 count as 16.")],
+  examples=[("mdd_stepup_length 128", "Default."), ("mdd_stepup_length 256", "A longer line.")],
+  related=STEPUP_SEE)
+
+E(name="mdd_stepup_ledge_height", kind="cvar", group="trajectory", default="64",
+  usage=["mdd_stepup_ledge_height <units>"],
+  summary="How far above your feet a wall's top can be and still count as a ledge.",
+  sections=[("Information",
+             "When the prediction runs into a wall, the checker looks for a walkable top up to this many units above "
+             "your feet at that moment. Found: it is a ledge you failed to step onto, and mdd_stepup_checker 2 "
+             "marks it red. Not found: it is a plain wall and nothing is drawn. Only the red line depends on "
+             "this; a step-up is always marked. Values below 18 count as 18.")],
+  examples=[("mdd_stepup_ledge_height 64", "Default."),
+            ("mdd_stepup_ledge_height 24", "Red only when you miss the step by a few units.")],
+  related=STEPUP_SEE)
+
+E(name="mdd_stepup_rgba_ok", kind="cvar", group="trajectory", default=".2 1 0 1",
+  usage=["mdd_stepup_rgba_ok <r> <g> <b> <a>"],
+  summary="Colour of the step-up line.",
+  sections=[("Information", "Red, green, blue and alpha from 0 to 1 for the line drawn when you are going to step up. "
+                            "Default lime.")],
+  examples=[("mdd_stepup_rgba_ok .2 1 0 1", "Default, lime."), ("mdd_stepup_rgba_ok 0 1 1 1", "Cyan.")],
+  related=STEPUP_SEE + ["mdd_stepup_rgba_fail", "mdd_stepup_pulse_ok"])
+
+E(name="mdd_stepup_rgba_fail", kind="cvar", group="trajectory", default=".87 .05 .2 1",
+  usage=["mdd_stepup_rgba_fail <r> <g> <b> <a>"],
+  summary="Colour of the line for a ledge whose wall you are going to hit.",
+  sections=[("Information", "Red, green, blue and alpha from 0 to 1 for the line mdd_stepup_checker 2 draws when "
+                            "the wall is going to stop you. Default cherry red.")],
+  examples=[("mdd_stepup_rgba_fail .87 .05 .2 1", "Default, cherry."), ("mdd_stepup_rgba_fail 1 .5 0 1", "Orange.")],
+  related=STEPUP_SEE + ["mdd_stepup_rgba_ok", "mdd_stepup_pulse_fail"])
+
+E(name="mdd_stepup_pulse_ok", kind="cvar", group="trajectory", default="0",
+  usage=["mdd_stepup_pulse_ok <times per second>"],
+  summary="Pulse rate of the step-up line; 0 is solid.",
+  sections=[("Information", "How many times a second the step-up line fades to about a third of its brightness and "
+                            "back. 0, the default, draws it solid.")],
+  examples=[("mdd_stepup_pulse_ok 0", "Default, solid."), ("mdd_stepup_pulse_ok 2", "A slow pulse.")],
+  related=STEPUP_SEE + ["mdd_stepup_pulse_fail"])
+
+E(name="mdd_stepup_pulse_fail", kind="cvar", group="trajectory", default="3",
+  usage=["mdd_stepup_pulse_fail <times per second>"],
+  summary="Pulse rate of the wall line; 0 is solid.",
+  sections=[("Information", "How many times a second the red line fades to about a third of its brightness and "
+                            "back. Default 3. 0 draws it solid.")],
+  examples=[("mdd_stepup_pulse_fail 3", "Default."), ("mdd_stepup_pulse_fail 6", "Faster."),
+            ("mdd_stepup_pulse_fail 0", "Solid.")],
+  related=STEPUP_SEE + ["mdd_stepup_pulse_ok"])
+
+E(name="mdd_stepup_shader", kind="cvar", group="trajectory", default="railCore",
+  usage=["mdd_stepup_shader <shader>"],
+  summary="Shader the step-up checker's line is drawn with.",
+  sections=[("Information", "The line is a rail-core beam. railCore, the default, is the shader the player "
+                            "trajectory's line uses.")],
+  examples=[("mdd_stepup_shader railCore", "Default.")],
+  related=STEPUP_SEE + ["mdd_player_trajectory_shader_line"])
+
+E(name="mdd_stepup_debug", kind="cvar", group="trajectory", default="0",
+  usage=["mdd_stepup_debug <0|1>"],
+  summary="Prints the step-up checker's verdict whenever it changes.",
+  sections=[("Information",
+             "1 prints a [stepup] line each time the verdict changes: step-up or wall, in how many frames, how far "
+             "your feet will be below the ledge's top and the height of that top; or that nothing is ahead. Not "
+             "saved to the config.")],
+  examples=[("mdd_stepup_debug 1", "See why a ledge is red: more than 18 below, or still rising.")],
+  related=STEPUP_SEE)

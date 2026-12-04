@@ -1,0 +1,39 @@
+===========================
+CVAR: mdd_stepup_pulse_fail
+===========================
+
+1. Information
+2. Usage examples
+3. See also
+
+----------------------------------------
+mdd_stepup_pulse_fail <times per second>
+----------------------------------------
+
+--------------
+1. Information
+--------------
+Pulse rate of the wall line; 0 is solid.
+
+How many times a second the red line fades to about a third of its brightness and back. Default 3. 0 draws it solid.
+
+Default: "3"   Added: 2026-10-27 (written 2026-08-28 by akuzmichov)
+
+-----------------
+2. Usage examples
+-----------------
+mdd_stepup_pulse_fail 3
+    Default.
+
+mdd_stepup_pulse_fail 6
+    Faster.
+
+mdd_stepup_pulse_fail 0
+    Solid.
+
+-----------
+3. See also
+-----------
+mdd_stepup_checker, mdd_stepup_pulse_ok
+mdd_help mdd for the overview.
+

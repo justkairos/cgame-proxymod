@@ -8,6 +8,8 @@ This proxymod helps players to train their abilities in the Quake III Arena modi
 
 Merged from [akuzmichov/cgame-proxymod](https://github.com/akuzmichov/cgame-proxymod) (`player_trajectory` branch): `mdd_player_trajectory_*` draws where your hitbox will be over the next N frames under passive / strafebot / accel-percent models. See `docs/mdd_player_trajectory.md`.
 
+`mdd_stepup_checker 0|1|2` — runs the same prediction `mdd_stepup_frames` (270) ahead and marks the ledge you are about to meet: `1` draws a lime line along its edge when you are going to step up onto it and keep your speed (feet no more than 18 units below the top, not rising), `2` also draws a pulsing cherry line when you are going to hit the wall below it instead. The line is `mdd_stepup_length` (128) long, centred on you and cut off where the ledge ends. `mdd_stepup_model` (0 passive, 1 current input, 2 strafebot), `mdd_stepup_ledge_height` (64: how far above your feet a top still counts as a ledge), `mdd_stepup_rgba_ok` / `mdd_stepup_rgba_fail`, `mdd_stepup_pulse_ok` (0 = solid) / `mdd_stepup_pulse_fail` (3 per second), `mdd_stepup_shader`, `mdd_stepup_debug`.
+
 ## Installation
 Quick and easy:
   1. Find the right *cgame* platform specific binary in the [latest release](../../releases/tag/latest). To know which binary to choose, run `\version` in your engine's console. This will tell you *Windows vs Linux vs macOS* and *32-bit vs 64-bit*.

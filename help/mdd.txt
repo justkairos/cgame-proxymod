@@ -134,6 +134,17 @@ mdd_player_trajectory_rgba_trigger           Colour of the frame that touches a 
 mdd_player_trajectory_shader_line            Shader used for the connecting line.
 mdd_player_trajectory_shader_box             Shader used for the boxes and footprints.
 mdd_player_trajectory_debug                  Developer output for the trajectory prediction.
+mdd_stepup_checker                           Marks the ledge ahead that you are going to step up onto, or going to hit the side of.
+mdd_stepup_frames                            How many frames ahead mdd_stepup_checker looks for a ledge.
+mdd_stepup_model                             Which input mdd_stepup_checker assumes you keep giving.
+mdd_stepup_length                            Length of the line mdd_stepup_checker draws on the ledge.
+mdd_stepup_ledge_height                      How far above your feet a wall's top can be and still count as a ledge.
+mdd_stepup_rgba_ok                           Colour of the step-up line.
+mdd_stepup_rgba_fail                         Colour of the line for a ledge whose wall you are going to hit.
+mdd_stepup_pulse_ok                          Pulse rate of the step-up line; 0 is solid.
+mdd_stepup_pulse_fail                        Pulse rate of the wall line; 0 is solid.
+mdd_stepup_shader                            Shader the step-up checker's line is drawn with.
+mdd_stepup_debug                             Prints the step-up checker's verdict whenever it changes.
 
 ------------------
 11. Usage examples

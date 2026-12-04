@@ -1,0 +1,36 @@
+=======================
+CVAR: mdd_stepup_frames
+=======================
+
+1. Information
+2. Usage examples
+3. See also
+
+-------------------------
+mdd_stepup_frames <count>
+-------------------------
+
+--------------
+1. Information
+--------------
+How many frames ahead mdd_stepup_checker looks for a ledge.
+
+Number of simulated frames (8 ms each) the step-up checker predicts. Default 270, a little over two seconds, capped at 2000. The prediction stops at the first ledge it finds, so a high value only costs time when there is nothing ahead. Lower it if the line shows up for ledges you don't care about yet.
+
+Default: "270"   Added: 2026-10-27 (written 2026-08-28 by akuzmichov)
+
+-----------------
+2. Usage examples
+-----------------
+mdd_stepup_frames 270
+    Default.
+
+mdd_stepup_frames 60
+    Only ledges you reach within half a second.
+
+-----------
+3. See also
+-----------
+mdd_stepup_checker, mdd_player_trajectory_frames
+mdd_help mdd for the overview.
+

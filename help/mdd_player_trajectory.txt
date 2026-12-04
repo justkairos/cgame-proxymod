@@ -34,6 +34,17 @@ mdd_player_trajectory_rgba_trigger           "0 .5 1 1"     Colour of the frame 
 mdd_player_trajectory_shader_line            "railCore"     Shader used for the connecting line.
 mdd_player_trajectory_shader_box             "bbox_nocull"  Shader used for the boxes and footprints.
 mdd_player_trajectory_debug                  "0"            Developer output for the trajectory prediction.
+mdd_stepup_checker                           "0"            Marks the ledge ahead that you are going to step up onto, or going to hit the side of.
+mdd_stepup_frames                            "270"          How many frames ahead mdd_stepup_checker looks for a ledge.
+mdd_stepup_model                             "1"            Which input mdd_stepup_checker assumes you keep giving.
+mdd_stepup_length                            "128"          Length of the line mdd_stepup_checker draws on the ledge.
+mdd_stepup_ledge_height                      "64"           How far above your feet a wall's top can be and still count as a ledge.
+mdd_stepup_rgba_ok                           ".2 1 0 1"     Colour of the step-up line.
+mdd_stepup_rgba_fail                         ".87 .05 .2 1" Colour of the line for a ledge whose wall you are going to hit.
+mdd_stepup_pulse_ok                          "0"            Pulse rate of the step-up line; 0 is solid.
+mdd_stepup_pulse_fail                        "3"            Pulse rate of the wall line; 0 is solid.
+mdd_stepup_shader                            "railCore"     Shader the step-up checker's line is drawn with.
+mdd_stepup_debug                             "0"            Prints the step-up checker's verdict whenever it changes.
 
 -----------------
 3. Usage examples
