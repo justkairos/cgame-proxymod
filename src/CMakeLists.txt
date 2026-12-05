@@ -14,6 +14,7 @@ add_library(cgame_obj OBJECT
   cg_entity.c
   cg_gl.c
   cg_grenade.c
+  cg_demos.c
   cg_grep.c
   cg_history.c
   cg_hud.c

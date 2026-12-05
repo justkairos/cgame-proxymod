@@ -1,0 +1,67 @@
+==============
+COMMAND: match
+==============
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+---------------------------------
+match "<command>" "<text>"
+match "<command>" "<text>" <file>
+---------------------------------
+
+--------------
+1. Information
+--------------
+Runs a command and prints where a text is found in its output; * is the only wildcard.
+
+grep without the regex. Runs <command>, looks for <text> in every line it printed, and prints each find on a line of its own, followed by a count. The text is searched as written; upper and lower case are the same.
+
+* stands for any characters, and it is the only special character. As with grep, what is printed is what the text covered, so the * is how a find is widened:
+"weapon"      prints weapon once for every place it occurs.
+"*weapon*"    prints the whole lines it occurs in.
+"cg_*"        prints from cg_ to the end of the line.
+"weapon*"     from weapon to the end of the line; "*weapon" from the start of the line to it.
+
+A * never reaches into another line. \* is a real star.
+
+Both the command and the text go in double quotes. With a file name after the text the finds are written to that file in the defrag folder instead of printed (letters, digits, _ - . and /, ending in .txt or .log; .txt is added if there is no ending).
+
+Added: 2026-12-05
+
+--------
+2. Notes
+--------
+The engine gives a cgame no access to the console, so the text is read from the engine's own "condump" (written to mdd_console.txt in the defrag folder and removed again; it is run through defrag's "silent", so the engine does not announce it). The dump is the console as stored: rows of the console's width, without colours, and with oDFe's time stamps if con_timestamp is on. The time stamps are cut off and rows that the console wrapped are put back together into whole lines.
+
+Putting rows back together needs the console's width, which is measured with a marker line: "---capture#N-----" drawn across the whole console, with one dash left over on the next row. A command's output is what follows its marker. For the whole console the marker is only needed once (and again after a resolution or con_scale change).
+
+One case can't be told apart afterwards: a line that ends within a word's length of the right edge, followed by a line starting with a word too long to have fit behind it, looks exactly like one wrapped line, and the two are joined. Lines well short of the edge are never touched.
+
+The console only holds a limited scrollback: if a command prints more than that, its beginning is gone and nothing is returned.
+
+The command's own output still scrolls through the console first. A double quote cannot be part of the text: the console ends the word there; use grep with \x22 for that. At most 2000 finds are printed; a file gets all of them.
+
+-----------------
+3. Usage examples
+-----------------
+match "mapinfo" "*weapon*"
+    Whole lines of the map report that mention weapon.
+
+match "cvarlist" "*mouse*"
+    Every cvar line with mouse in it.
+
+match "getdemos map=* runner=me list" "*[mdf.cpm]*"
+    Your online cpm bests; the brackets are just text.
+
+match "cmdlist" "+mdd_*" buttons.txt
+    Every proxymod hold button into defrag/buttons.txt.
+
+-----------
+4. See also
+-----------
+grep, clipboard, mdd_search, getdemos
+mdd_help mdd for the overview.
+

@@ -27,6 +27,7 @@
 #include "cg_input.h"
 #include "cg_local.h"
 #include "cg_mapinfo.h"
+#include "cg_demos.h"
 #include "cg_pk3.h"
 #include "cg_replay.h"
 #include "cg_search.h"
@@ -54,6 +55,9 @@ static consoleCommand_t commands[] = {
   { "mapinfo", cmd_mapinfo },
   { "clipboard", cmd_clipboard },
   { "grep", cmd_grep },
+  { "match", cmd_match },
+  { "getdemos", cmd_getdemos },
+  { "bestdemo", cmd_bestdemo },
   { "history", cmd_history },
   { "pk3search", cmd_pk3search },
   { "pk3files", cmd_pk3search },

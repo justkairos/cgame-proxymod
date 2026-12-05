@@ -116,6 +116,10 @@ mapinfo                                      What is in a map: pk3, size, weapon
 pk3search                                    Finds files and folders by name in every pk3, and says which pk3 each is in.
 pk3files                                     pk3search for files only.
 pk3folders                                   pk3search for folders only.
+bestdemo                                     Your fastest demo on the loaded map in the physics in use.
+getdemos                                     Finds demos by map, runner, physics and folder; by default the fastest of every runner on this map.
+mdd_demos_runner                             The player name bestdemo and runner=me look for in demo file names.
+match                                        Runs a command and prints where a text is found in its output; * is the only wildcard.
 
 ---------------------
 10. Player trajectory

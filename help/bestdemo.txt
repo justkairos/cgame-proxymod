@@ -1,0 +1,62 @@
+=================
+COMMAND: bestdemo
+=================
+
+1. Information
+2. Who you are
+3. Notes
+4. Usage examples
+5. See also
+
+------------------
+bestdemo
+bestdemo <command>
+------------------
+
+--------------
+1. Information
+--------------
+Your fastest demo on the loaded map in the physics in use.
+
+Looks through the demos folder and its subfolders for your fastest run on the map that is loaded, in the physics you are in (vq3 or cpm; online mdf and offline df demos both count, fastcaps and freestyle demos do not).
+
+bestdemo prints its name and puts it into the cvar mdd_bestdemo.
+bestdemo <command> runs <command> with the demo as its last argument instead of printing it: bestdemo demo_showline is demo_showline "<your best demo>". Nothing is run if there is no demo.
+
+The folder is read again every time, so a run you have just finished counts as soon as its demo is saved.
+
+Added: 2026-12-05
+
+--------------
+2. Who you are
+--------------
+The player name in the demo's file name has to be yours: mdd_demos_runner if it is set, otherwise defrag's df_name, otherwise your name without colour codes. Upper and lower case are the same; the country is ignored.
+
+--------
+3. Notes
+--------
+Demos are told apart by their file names alone, as defrag's autorecord writes them: <map>[<gametype>.<physics>]<mm.ss.mmm>(<player>.<country>).dm_68, with an optional .<mode> in the brackets and _<number> or (<number>) behind. A file named any other way is not found. The demos folder that is read is the one beside the proxymod (defrag/demos) with every folder below it, eight levels deep at most. Names are printed relative to demos/, the way demo and demo_showline take them; one with a space in it is put in quotes on the one-line output.
+
+A demo recorded with a route (<map>.<route>[...]) is not a run of <map> here. mdd_bestdemo is emptied when a map loads and filled when bestdemo runs.
+
+-----------------
+4. Usage examples
+-----------------
+bestdemo
+    Print the name of your fastest demo here.
+
+bind F5 "bestdemo demo_showline"
+    One key that shows the path line of your best run, and hides it again on the next press.
+
+bestdemo demo
+    Watch it.
+
+bestdemo; varCommand echo $mdd_bestdemo
+    The same name through the cvar, for defrag's varCommand.
+
+-----------
+5. See also
+-----------
+getdemos, mdd_demos_runner, match, clipboard
+mdd_help mdd for the overview.
+

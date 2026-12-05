@@ -23,6 +23,7 @@
 #include "bbox.h"
 #include "cg_ammo.h"
 #include "cg_alias.h"
+#include "cg_demos.h"
 #include "cg_history.h"
 #include "cg_autojump.h"
 #include "cg_cgaz.h"
@@ -77,6 +78,7 @@ void init_hud(void)
   init_autojump();
   init_alias();
   init_history();
+  init_demos();
   init_rjob();
   init_pitch();
   init_yaw();

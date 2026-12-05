@@ -1,0 +1,82 @@
+=================
+COMMAND: getdemos
+=================
+
+1. Information
+2. Values
+3. Output
+4. Notes
+5. Usage examples
+6. See also
+
+---------------------------------------------------------------------------
+getdemos
+getdemos [map=<m>] [runner=<r>] [physics=<p>] [dir=<d>] [all] [list|string]
+---------------------------------------------------------------------------
+
+--------------
+1. Information
+--------------
+Finds demos by map, runner, physics and folder; by default the fastest of every runner on this map.
+
+Without arguments: the fastest demo of every runner on the loaded map in the physics in use, fastest first. Any of these narrow or widen it, in any order and any mix:
+
+map=<m>       the map. Left out: the loaded map. map=* is every map.
+runner=<r>    the player name as the demo's file name has it. runner=me is you (see bestdemo).
+physics=<p>   vq3 or cpm: runs, online and offline. Or what the demo has in brackets, with or without the m of an online demo: df.vq3, mdf.cpm, fc.vq3.2, vq3.1, fs.vq3. Left out: the physics in use. physics=* is any.
+dir=<d>       a folder below demos/, by its path (old/packs) or just its name (packs), with everything in it. dir=. is demos/ itself without its subfolders. Left out: everywhere.
+all           every demo that fits instead of each runner's fastest. Also lists demos that have a title instead of a time (freestyle), behind the timed ones.
+list          one name per line.
+string        all names on one line, separated by spaces. The default.
+
+m= r= p= d= are short for the four.
+
+Added: 2026-12-05
+
+---------
+2. Values
+---------
+A value has to be the whole name: map=run1 is not run10. * stands for any characters: map=run*, runner=kai*, dir=*pack*. Upper and lower case are the same. A value with a space in it needs the whole argument in quotes - "dir=_not kairos" - or a * in place of the space.
+
+---------
+3. Output
+---------
+With several maps the demos are sorted by map, then by time. The one-line output is meant to be used again as arguments; if it would be longer than 500 characters - the console's input line holds 512 - the names are printed as a list instead. At most 2000 names are printed.
+
+--------
+4. Notes
+--------
+Demos are told apart by their file names alone, as defrag's autorecord writes them: <map>[<gametype>.<physics>]<mm.ss.mmm>(<player>.<country>).dm_68, with an optional .<mode> in the brackets and _<number> or (<number>) behind. A file named any other way is not found. The demos folder that is read is the one beside the proxymod (defrag/demos) with every folder below it, eight levels deep at most. Names are printed relative to demos/, the way demo and demo_showline take them; one with a space in it is put in quotes on the one-line output.
+
+"Fastest of every runner" goes by the name alone: the same player under two names is two runners, and an online and an offline demo of one name are one.
+
+-----------------
+5. Usage examples
+-----------------
+getdemos
+    Everyone's best on this map, as one line.
+
+getdemos list
+    The same, one per line.
+
+getdemos runner=me all list
+    All of your runs here, fastest first.
+
+getdemos physics=cpm
+    This map's cpm demos while you are in vq3.
+
+getdemos map=* runner=me dir=tricks
+    Your best on every map, from demos/tricks only.
+
+getdemos map=run* physics=* runner=w00dy all
+    Every demo of one player on the maps starting with run.
+
+clipboard "getdemos runner=me all list"
+    The list on the Windows clipboard.
+
+-----------
+6. See also
+-----------
+bestdemo, mdd_demos_runner, match, clipboard, grep
+mdd_help mdd for the overview.
+

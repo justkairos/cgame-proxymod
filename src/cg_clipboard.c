@@ -189,9 +189,9 @@ void cmd_clipboard(void)
     trap_Print("^1clipboard: command too long\n");
     return;
   }
-  if (!Q_stricmpn(command, "clipboard", 9) || !Q_stricmpn(command, "grep", 4))
+  if (!Q_stricmpn(command, "clipboard", 9) || !Q_stricmpn(command, "grep", 4) || !Q_stricmpn(command, "match", 5))
   {
-    trap_Print("clipboard: can't copy the output of clipboard or grep (they read the console themselves)\n");
+    trap_Print("clipboard: can't copy the output of clipboard, grep or match (they read the console themselves)\n");
     return;
   }
   request_mode = CLIP_COMMAND;

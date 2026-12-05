@@ -28,9 +28,10 @@
 
 #define MAX_PRINTED 2000 // matches printed to the console; a file gets all of them
 
-static re_t regex;
-static char regex_text[MAX_STRING_CHARS];
-static char out_file[MAX_QPATH];
+static re_t        regex;
+static char        regex_text[MAX_STRING_CHARS];
+static char        out_file[MAX_QPATH];
+static char const* who = "grep"; // the command that is running: grep or match
 
 static void say(char const* fmt, char const* a, char const* b)
 {
@@ -38,6 +39,15 @@ static void say(char const* fmt, char const* a, char const* b)
   snprintf(line, sizeof(line), fmt, a, b);
   trap_Print(line);
 }
+
+static void say3(char const* fmt, char const* a, char const* b, char const* c)
+{
+  char line[MAX_STRING_CHARS * 2 + 256];
+  snprintf(line, sizeof(line), fmt, a, b, c);
+  trap_Print(line);
+}
+
+static void run(char const* command);
 
 static void usage(void)
 {
@@ -79,7 +89,7 @@ static void on_captured(char const* error, char** lines, size_t num)
 {
   if (error)
   {
-    say("grep: %s\n", error, "");
+    say("%s: %s\n", who, error);
     return;
   }
   buffer_t out      = { 0 };
@@ -113,7 +123,7 @@ static void on_captured(char const* error, char** lines, size_t num)
   if (!ok)
   {
     free(out.data);
-    trap_Print("^1grep: out of memory\n");
+    say("^1%s: out of memory\n", who, "");
     return;
   }
 
@@ -125,13 +135,13 @@ static void on_captured(char const* error, char** lines, size_t num)
     fileHandle_t f;
     if (trap_FS_FOpenFile(out_file, &f, FS_WRITE) < 0)
     {
-      say("^1grep: can't write %s\n", out_file, "");
+      say3("^1%s: can't write %s\n", who, out_file, "");
       free(out.data);
       return;
     }
     if (out.len) trap_FS_Write(out.data, (int32_t)out.len, f);
     trap_FS_FCloseFile(f);
-    say("^3grep: %s, written to %s\n", counts, out_file);
+    say3("^3%s: %s, written to %s\n", who, counts, out_file);
   }
   else
   {
@@ -161,9 +171,9 @@ static void on_captured(char const* error, char** lines, size_t num)
       snprintf(more, sizeof(more), "^3(first %i shown: give a file name to get all)\n", MAX_PRINTED);
       trap_Print(more);
     }
-    say("^3grep: %s\n", counts, "");
+    say("^3%s: %s\n", who, counts);
   }
-  if (gave_up) trap_Print("^3grep: some lines were skipped: the regex backtracks too much on them\n");
+  if (gave_up) say("^3%s: some lines were skipped: the pattern backtracks too much on them\n", who, "");
   free(out.data);
 }
 
@@ -292,11 +302,18 @@ void cmd_grep(void)
     say("^1grep: bad regex %s: %s\n", regex_text, regex.error);
     return;
   }
+  who = "grep";
+  run(command);
+}
+
+// Runs the command for whichever of grep and match has set `regex`, `out_file` and `who`.
+static void run(char const* command)
+{
   for (char const* c = command; *c; ++c)
   {
     if (*c == '\n' || *c == '\r')
     {
-      trap_Print("^1grep: the command must be one line\n");
+      say("^1%s: the command must be one line\n", who, "");
       return;
     }
   }
@@ -304,13 +321,110 @@ void cmd_grep(void)
   while (*first == ' ' || *first == '\\' || *first == '/') ++first;
   if (!*first)
   {
-    trap_Print("^1grep: the command is empty\n");
+    say("^1%s: the command is empty\n", who, "");
     return;
   }
-  if (!Q_stricmpn(first, "grep", 4) || !Q_stricmpn(first, "clipboard", 9))
+  if (!Q_stricmpn(first, "grep", 4) || !Q_stricmpn(first, "clipboard", 9) || !Q_stricmpn(first, "match", 5))
   {
-    trap_Print("grep: can't search the output of grep or clipboard (they read the console themselves)\n");
+    say("%s: can't search the output of grep, match or clipboard (they read the console themselves)\n", who, "");
     return;
   }
   capture_command(first, on_captured);
+}
+
+/*
+  ==============================
+  match "<command>" "<text>" [<file>]
+
+  grep for people who do not want a regex: <text> is searched as it is written, ignoring case, and * stands
+  for any run of characters. What is printed is what the pattern covered, as with grep: "weapon" prints weapon
+  for every place it occurs, "*weapon*" the whole lines it occurs in, "cg_*time" from cg_ to the last time in
+  the line. \* is a literal star. The pattern is turned into a regex and handed to the same search.
+  ==============================
+*/
+static void match_usage(void)
+{
+  trap_Print("usage: match \"<command>\" \"<text>\" [<file>]\n");
+  trap_Print("  runs the command and prints each place <text> is found in its output, one per line\n");
+  trap_Print("  * stands for any characters: \"*text*\" prints the whole lines that contain text\n");
+  trap_Print("  upper and lower case are the same; write \\* for a real *\n");
+  trap_Print("  with a file name (.txt or .log) the matches are saved to it instead of printed\n");
+  trap_Print("  e.g. ^3match \"mapinfo\" \"*weapon*\"^7       whole lines that mention weapon\n");
+  trap_Print("       ^3match \"cvarlist\" \"cg_*time*\"^7     from cg_ to the end of the line\n");
+  trap_Print("       ^3match \"getdemos list\" \"*kairos*\"^7\n");
+}
+
+// The wildcard text as a regex: everything literal, * = .* ; qfalse if it does not fit.
+static qboolean wildcard_to_regex(char const* text, char* out, size_t size)
+{
+  size_t n = (size_t)snprintf(out, size, "(?i)");
+  for (char const* c = text; *c; ++c)
+  {
+    if (n + 5 >= size) return qfalse;
+    unsigned char const u = (unsigned char)*c;
+    if (*c == '\\' && c[1] == '*')
+    {
+      out[n++] = '\\';
+      out[n++] = '*';
+      ++c;
+    }
+    else if (*c == '*')
+    {
+      while (c[1] == '*') ++c; // ** is *
+      out[n++] = '.';
+      out[n++] = '*';
+    }
+    else if (
+      (u >= '0' && u <= '9') || (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || u == '_' || u == ' ' || u >= 0x80)
+    {
+      out[n++] = *c;
+    }
+    else if (u < 0x20)
+    {
+      n += (size_t)snprintf(out + n, size - n, "\\x%02x", u);
+    }
+    else
+    {
+      out[n++] = '\\'; // punctuation: itself
+      out[n++] = *c;
+    }
+  }
+  out[n] = 0;
+  return qtrue;
+}
+
+void cmd_match(void)
+{
+  int32_t const argc = trap_Argc();
+  if (argc < 3 || argc > 4)
+  {
+    if (argc > 4) trap_Print("^1match: too many words: put the command and the text in double quotes\n");
+    match_usage();
+    return;
+  }
+  char command[MAX_STRING_CHARS], text[MAX_STRING_CHARS / 4], file[MAX_STRING_CHARS];
+  trap_Argv(1, command, sizeof(command));
+  trap_Argv(2, text, sizeof(text));
+  if (!text[0])
+  {
+    trap_Print("^1match: the text is empty\n");
+    return;
+  }
+  out_file[0] = 0;
+  if (argc == 4)
+  {
+    trap_Argv(3, file, sizeof(file));
+    if (!check_file(file, out_file, sizeof(out_file)))
+    {
+      say("^1match: can't use %s as a file name (letters, digits, _ - . /, ending in .txt or .log)\n", file, "");
+      return;
+    }
+  }
+  if (!wildcard_to_regex(text, regex_text, sizeof(regex_text)) || !re_compile(&regex, regex_text))
+  {
+    say("^1match: can't search for %s\n", text, "");
+    return;
+  }
+  who = "match";
+  run(command);
 }

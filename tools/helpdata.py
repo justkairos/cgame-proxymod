@@ -1172,7 +1172,7 @@ E(name="grep", kind="command", group="console",
     ("grep \"pk3files *.bsp\" r'maps\\x2f\\w+' maps.txt", "All map paths into defrag/maps.txt; \\x2f is the / the console would eat."),
     ("grep \"exec autoexec.cfg\" r'.*[Uu]nknown.*'", "Lines a config complains about."),
   ],
-  related=["clipboard", "mdd_search", "pk3search"])
+  related=["match", "clipboard", "mdd_search", "pk3search"])
 
 E(name="mapinfo", kind="command", group="console",
   usage=["mapinfo", "mapinfo <map>"],
@@ -1523,3 +1523,122 @@ E(name="mdd_stepup_debug", kind="cvar", group="trajectory", default="0",
              "saved to the config.")],
   examples=[("mdd_stepup_debug 1", "See why a ledge is red: more than 18 below, or still rising.")],
   related=STEPUP_SEE)
+
+# --------------------------------------------------------------------------------------------- demos, match
+DEMO_NAME_NOTE = (
+  "Demos are told apart by their file names alone, as defrag's autorecord writes them: "
+  "<map>[<gametype>.<physics>]<mm.ss.mmm>(<player>.<country>).dm_68, with an optional .<mode> in the brackets and "
+  "_<number> or (<number>) behind. A file named any other way is not found. The demos folder that is read is "
+  "the one beside the proxymod (defrag/demos) with every folder below it, eight levels deep at most. Names are "
+  "printed relative to demos/, the way demo and demo_showline take them; one with a space in it is put in quotes "
+  "on the one-line output."
+)
+
+E(name="bestdemo", kind="command", group="console",
+  usage=["bestdemo", "bestdemo <command>"],
+  summary="Your fastest demo on the loaded map in the physics in use.",
+  sections=[
+    ("Information",
+     "Looks through the demos folder and its subfolders for your fastest run on the map that is loaded, in the "
+     "physics you are in (vq3 or cpm; online mdf and offline df demos both count, fastcaps and freestyle demos "
+     "do not).\n\n"
+     "bestdemo prints its name and puts it into the cvar mdd_bestdemo.\n"
+     "bestdemo <command> runs <command> with the demo as its last argument instead of printing it: "
+     "bestdemo demo_showline is demo_showline \"<your best demo>\". Nothing is run if there is no demo.\n\n"
+     "The folder is read again every time, so a run you have just finished counts as soon as its demo is saved."),
+    ("Who you are",
+     "The player name in the demo's file name has to be yours: mdd_demos_runner if it is set, otherwise "
+     "defrag's df_name, otherwise your name without colour codes. Upper and lower case are the same; the "
+     "country is ignored."),
+    ("Notes", DEMO_NAME_NOTE + "\n\nA demo recorded with a route (<map>.<route>[...]) is not a run of <map> "
+     "here. mdd_bestdemo is emptied when a map loads and filled when bestdemo runs."),
+  ],
+  examples=[
+    ("bestdemo", "Print the name of your fastest demo here."),
+    ("bind F5 \"bestdemo demo_showline\"", "One key that shows the path line of your best run, and hides it again on the next press."),
+    ("bestdemo demo", "Watch it."),
+    ("bestdemo; varCommand echo $mdd_bestdemo", "The same name through the cvar, for defrag's varCommand."),
+  ],
+  related=["getdemos", "mdd_demos_runner", "match", "clipboard"])
+
+E(name="getdemos", kind="command", group="console",
+  usage=["getdemos", "getdemos [map=<m>] [runner=<r>] [physics=<p>] [dir=<d>] [all] [list|string]"],
+  summary="Finds demos by map, runner, physics and folder; by default the fastest of every runner on this map.",
+  sections=[
+    ("Information",
+     "Without arguments: the fastest demo of every runner on the loaded map in the physics in use, fastest "
+     "first. Any of these narrow or widen it, in any order and any mix:\n\n"
+     "map=<m>       the map. Left out: the loaded map. map=* is every map.\n"
+     "runner=<r>    the player name as the demo's file name has it. runner=me is you (see bestdemo).\n"
+     "physics=<p>   vq3 or cpm: runs, online and offline. Or what the demo has in brackets, with or without "
+     "the m of an online demo: df.vq3, mdf.cpm, fc.vq3.2, vq3.1, fs.vq3. Left out: the physics in use. "
+     "physics=* is any.\n"
+     "dir=<d>       a folder below demos/, by its path (old/packs) or just its name (packs), with everything in "
+     "it. dir=. is demos/ itself without its subfolders. Left out: everywhere.\n"
+     "all           every demo that fits instead of each runner's fastest. Also lists demos that have a "
+     "title instead of a time (freestyle), behind the timed ones.\n"
+     "list          one name per line.\n"
+     "string        all names on one line, separated by spaces. The default.\n\n"
+     "m= r= p= d= are short for the four."),
+    ("Values",
+     "A value has to be the whole name: map=run1 is not run10. * stands for any characters: map=run*, "
+     "runner=kai*, dir=*pack*. Upper and lower case are the same. A value with a space in it needs the whole "
+     "argument in quotes - \"dir=_not kairos\" - or a * in place of the space."),
+    ("Output",
+     "With several maps the demos are sorted by map, then by time. The one-line output is meant to be used again "
+     "as arguments; if it would be longer than 500 characters - the console's input line holds 512 - the names "
+     "are printed as a list instead. At most 2000 names are printed."),
+    ("Notes", DEMO_NAME_NOTE + "\n\n\"Fastest of every runner\" goes by the name alone: the same player under "
+     "two names is two runners, and an online and an offline demo of one name are one."),
+  ],
+  examples=[
+    ("getdemos", "Everyone's best on this map, as one line."),
+    ("getdemos list", "The same, one per line."),
+    ("getdemos runner=me all list", "All of your runs here, fastest first."),
+    ("getdemos physics=cpm", "This map's cpm demos while you are in vq3."),
+    ("getdemos map=* runner=me dir=tricks", "Your best on every map, from demos/tricks only."),
+    ("getdemos map=run* physics=* runner=w00dy all", "Every demo of one player on the maps starting with run."),
+    ("clipboard \"getdemos runner=me all list\"", "The list on the Windows clipboard."),
+  ],
+  related=["bestdemo", "mdd_demos_runner", "match", "clipboard", "grep"])
+
+E(name="mdd_demos_runner", kind="cvar", group="console", default="",
+  usage=["mdd_demos_runner <name>"],
+  summary="The player name bestdemo and runner=me look for in demo file names.",
+  sections=[("Information",
+             "Empty, the default: defrag's df_name is used, and if that is empty too, your name without colour "
+             "codes. Set it if your demos carry another name. * stands for any characters, so several "
+             "spellings can be covered at once; bestdemo then takes the fastest of all of them.")],
+  examples=[("mdd_demos_runner kai*", "Demos saved as kairos, kai and kairxs are all yours."),
+            ("mdd_demos_runner \"\"", "Back to df_name.")],
+  related=["bestdemo", "getdemos"])
+
+E(name="match", kind="command", group="console",
+  usage=["match \"<command>\" \"<text>\"", "match \"<command>\" \"<text>\" <file>"],
+  summary="Runs a command and prints where a text is found in its output; * is the only wildcard.",
+  sections=[
+    ("Information",
+     "grep without the regex. Runs <command>, looks for <text> in every line it printed, and prints each find on "
+     "a line of its own, followed by a count. The text is searched as written; upper and lower case are the "
+     "same.\n\n"
+     "* stands for any characters, and it is the only special character. As with grep, what is printed is what "
+     "the text covered, so the * is how a find is widened:\n"
+     "\"weapon\"      prints weapon once for every place it occurs.\n"
+     "\"*weapon*\"    prints the whole lines it occurs in.\n"
+     "\"cg_*\"        prints from cg_ to the end of the line.\n"
+     "\"weapon*\"     from weapon to the end of the line; \"*weapon\" from the start of the line to it.\n\n"
+     "A * never reaches into another line. \\* is a real star.\n\n"
+     "Both the command and the text go in double quotes. With a file name after the text the finds are written to "
+     "that file in the defrag folder instead of printed (letters, digits, _ - . and /, ending in .txt or .log; "
+     ".txt is added if there is no ending)."),
+    ("Notes", CAPTURE_NOTE + "\n\nThe command's own output still scrolls through the console first. A double "
+     "quote cannot be part of the text: the console ends the word there; use grep with \\x22 for that. At most "
+     "2000 finds are printed; a file gets all of them."),
+  ],
+  examples=[
+    ("match \"mapinfo\" \"*weapon*\"", "Whole lines of the map report that mention weapon."),
+    ("match \"cvarlist\" \"*mouse*\"", "Every cvar line with mouse in it."),
+    ("match \"getdemos map=* runner=me list\" \"*[mdf.cpm]*\"", "Your online cpm bests; the brackets are just text."),
+    ("match \"cmdlist\" \"+mdd_*\" buttons.txt", "Every proxymod hold button into defrag/buttons.txt."),
+  ],
+  related=["grep", "clipboard", "mdd_search", "getdemos"])

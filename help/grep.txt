@@ -81,6 +81,6 @@ grep "exec autoexec.cfg" r'.*[Uu]nknown.*'
 -----------
 6. See also
 -----------
-clipboard, mdd_search, pk3search
+match, clipboard, mdd_search, pk3search
 mdd_help mdd for the overview.
 

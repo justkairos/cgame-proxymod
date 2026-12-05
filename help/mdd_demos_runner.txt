@@ -1,0 +1,36 @@
+======================
+CVAR: mdd_demos_runner
+======================
+
+1. Information
+2. Usage examples
+3. See also
+
+-----------------------
+mdd_demos_runner <name>
+-----------------------
+
+--------------
+1. Information
+--------------
+The player name bestdemo and runner=me look for in demo file names.
+
+Empty, the default: defrag's df_name is used, and if that is empty too, your name without colour codes. Set it if your demos carry another name. * stands for any characters, so several spellings can be covered at once; bestdemo then takes the fastest of all of them.
+
+Default: ""   Added: 2026-12-05
+
+-----------------
+2. Usage examples
+-----------------
+mdd_demos_runner kai*
+    Demos saved as kairos, kai and kairxs are all yours.
+
+mdd_demos_runner ""
+    Back to df_name.
+
+-----------
+3. See also
+-----------
+bestdemo, getdemos
+mdd_help mdd for the overview.
+
