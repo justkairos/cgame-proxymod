@@ -23,6 +23,7 @@ GROUPS = [
   ("hud", "HUD"),
   ("console", "Console"),
   ("trajectory", "Player trajectory"),
+  ("engine", "oDFe engine fork"),
 ]
 
 BUTTON_NOTE = (
@@ -1642,3 +1643,133 @@ E(name="match", kind="command", group="console",
     ("match \"cmdlist\" \"+mdd_*\" buttons.txt", "Every proxymod hold button into defrag/buttons.txt."),
   ],
   related=["grep", "clipboard", "mdd_search", "getdemos"])
+
+
+# --------------------------------------------------------------------------------------------- the engine fork
+ENGINE_NOTE = (
+  "This is part of the engine, not of the proxymod: it needs the oDFe build from the fork justkairos/oDFe "
+  "(branch all-kairos-upgrades) and works with any cgame."
+)
+
+E(name="savevars", kind="command", group="engine",
+  usage=["savevars <name or pattern> <filename>"],
+  summary="Saves the cvars that match a name or pattern to a config file.",
+  sections=[
+    ("Information",
+     "Writes every variable whose name matches to <filename> in the mod folder, as a config that sets them again "
+     "when it is run with exec. * in the pattern stands for any characters, ? for one. .cfg is added if the name "
+     "has no ending.\n\n"
+     "Nothing is written, and no file is replaced, when nothing matches. A variable that is read only, or whose "
+     "value a config could not hold (a quote or a line break in it), is skipped and named. A value that is "
+     "waiting for a restart is saved as the new value."),
+    ("Notes", ENGINE_NOTE + "\n\nThis saves variables. For the output of a command use grep or match with a file "
+     "name, or clipboard."),
+  ],
+  examples=[("savevars mdd_snap* snapvars.cfg", "All snap hud settings into defrag/snapvars.cfg."),
+            ("savevars mdd_* proxymod", "Every proxymod cvar into proxymod.cfg."),
+            ("exec snapvars", "Load them again.")],
+  related=["grep", "match", "clipboard", "mdd_search"])
+
+E(name="con_mouse", kind="cvar", group="engine", default="1",
+  usage=["con_mouse <0|1|2>"],
+  summary="Mouse pointer in the console: select, copy and paste text.",
+  sections=[
+    ("Information",
+     "With the console open: drag with mouse1 to select text, double click for a word, Ctrl+C or mouse2 to copy "
+     "the selection, mouse2 without a selection or mouse3 to paste.\n\n"
+     "0: off.\n1: on.\n2: on, and a selection is copied as soon as the button is released."),
+    ("Notes", ENGINE_NOTE),
+  ],
+  examples=[("con_mouse 2", "Select to copy.")],
+  related=["con_paste_newline", "clipboard"])
+
+E(name="con_paste_newline", kind="cvar", group="engine", default="0",
+  usage=["con_paste_newline <0|1>"],
+  summary="Pasting several lines into the console enters each of them.",
+  sections=[
+    ("Information",
+     "0: only the first line of the clipboard is pasted.\n"
+     "1: every line is pasted and entered, as if Enter was pressed after each. A line that does not start with "
+     "/ or \\ gets Tab pressed first, which makes it a command. A last line without a line break at its end is "
+     "left in the input line."),
+    ("Notes", ENGINE_NOTE),
+  ],
+  examples=[("con_paste_newline 1", "Paste a whole list of binds or settings at once.")],
+  related=["con_mouse", "savevars"])
+
+E(name="demo_showline", kind="command", group="engine",
+  usage=["demo_showline <demo>", "demo_showline", "demo_showline 0"],
+  summary="Draws the path a demo's player took, in the map you are playing.",
+  sections=[
+    ("Information",
+     "demo_showline <demo>   loads the path of the demo's recording player and draws it. The name is relative "
+     "to demos/. The same demo again removes just that line. Up to 16 lines can be shown at once.\n"
+     "demo_showline          lists the loaded lines.\n"
+     "demo_showline 0        (or \"\") removes every line, as demo_clearlines does.\n\n"
+     "The demo has to be of the map that is loaded. By default the line is coloured by speed, blue for slow to "
+     "red for fast."),
+    ("Settings",
+     "demo_lineGradient 1    colour by speed; 0: one colour per line.\n"
+     "demo_lineColor \"\"     the colour when the gradient is off, as RRGGBB hex; empty: a different one per line.\n"
+     "demo_lineWidth 2       width in game units.\n"
+     "demo_lineAlpha 0.8     opacity, 0 to 1.\n"
+     "demo_lineXray 0        1: drawn through walls.\n"
+     "demo_lineOffset -20    height relative to the player origin; -24 is the feet.\n"
+     "demo_lineSpeedMax 0    the speed shown as red; 0: the top speed of the loaded lines.\n"
+     "demo_lineDistance 0    lines further away than this are not drawn; 0: no limit."),
+    ("Notes", ENGINE_NOTE),
+  ],
+  examples=[("bind F5 \"bestdemo demo_showline\"", "Toggle the line of your best run on this map (bestdemo is the proxymod's)."),
+            ("demo_showline \"tricks/run1[df.vq3]00.09.900(kairos.AMERICA).dm_68\"", "A demo from a subfolder."),
+            ("demo_clearlines", "Remove all lines.")],
+  related=["demo_clearlines", "bestdemo", "getdemos"])
+
+E(name="demo_clearlines", kind="command", group="engine",
+  usage=["demo_clearlines"],
+  summary="Removes every line drawn by demo_showline.",
+  sections=[("Information", "Unloads all demo path lines."), ("Notes", ENGINE_NOTE)],
+  examples=[("demo_clearlines", "Remove all lines.")],
+  related=["demo_showline"])
+
+E(name="ent_info", kind="cvar+button", group="engine", default="0",
+  usage=["ent_info <0|1>", "+ent_info"],
+  summary="Inspects the map entity under the crosshair.",
+  sections=[
+    ("Information",
+     "1, or while +ent_info is held: the entity under the crosshair is outlined, lines are drawn to what it "
+     "targets (cyan) and from what targets it (orange), and its keys and spawnflags are printed to the console.\n\n"
+     "ent_info_show   the kinds of entity that are picked: triggers doors buttons movers targets spawns items "
+     "lights misc (also: points brushes all). Default: all of those but lights.\n"
+     "ent_info_help   1 (default): also prints what Radiant's entity definitions say about the class, its keys and "
+     "all its spawnflags. 0: only the keys and the set spawnflags.\n"
+     "r_renderPointEntities   draws a box around point entities of the kinds in ent_info_show, in Radiant's "
+     "colours. 1: hidden by walls, 2: through walls. They are also drawn while ent_info is active."),
+    ("Notes", ENGINE_NOTE),
+  ],
+  examples=[("bind i +ent_info", "Hold to see what the thing you are looking at is and what it is wired to."),
+            ("ent_info_show \"triggers targets\"", "Only pick triggers and target_ entities.")],
+  related=["r_renderTriggerBrushes", "mapinfo"])
+
+E(name="r_renderTriggerBrushes", kind="cvar", group="engine", default="0",
+  usage=["r_renderTriggerBrushes <0|1>", "r_renderClipBrushes <0|1>", "r_renderSlickSurfaces <0|1>",
+         "r_renderNoimpactSurfaces <0|1|2>", "r_renderTriggerBrushesXray <0|1>"],
+  summary="Draws triggers, clips, slick and noimpact surfaces, coloured by kind.",
+  sections=[
+    ("Information",
+     "oDFe's overlays for what a map does not show, with the fork's colours:\n\n"
+     "r_renderTriggerBrushes      triggers yellow; the ones (and the buttons) that start the timer green, the "
+     "ones that stop it pink.\n"
+     "r_renderClipBrushes         player clips red; weapon clips and full clips orange.\n"
+     "r_renderSlickSurfaces       slick surfaces.\n"
+     "r_renderNoimpactSurfaces    purple: solid faces with surfaceparm noimpact, the ones that swallow missiles "
+     "without an explosion. 2: the sky as well.\n"
+     "r_renderTriggerBrushesXray  the start and stop triggers and buttons through walls, whether or not "
+     "r_renderTriggerBrushes is on.\n\n"
+     "Each has a ...Shader cvar (default tcRenderShader) for the shader it is drawn with."),
+    ("Notes", ENGINE_NOTE + " The first three cvars are oDFe's own; the colours by kind, the noimpact overlay and "
+     "the xray cvar are the fork's."),
+  ],
+  examples=[("bind kp_slash \"toggle r_renderTriggerBrushes; toggle r_renderClipBrushes; toggle r_renderSlickSurfaces\"", "One key for all three."),
+            ("r_renderTriggerBrushesXray 1", "Always see where the timer starts and stops."),
+            ("r_renderNoimpactSurfaces 1", "Find the walls a rocket will not explode on.")],
+  related=["ent_info", "mapinfo"])

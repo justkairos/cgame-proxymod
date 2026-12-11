@@ -12,7 +12,8 @@ PROXYMOD: mdd (kairos' freestyle tools)
 8. HUD
 9. Console
 10. Player trajectory
-11. Usage examples
+11. oDFe engine fork
+12. Usage examples
 
 -------------------------------
 mdd_help <name>   or   ? <name>
@@ -150,8 +151,19 @@ mdd_stepup_pulse_fail                        Pulse rate of the wall line; 0 is s
 mdd_stepup_shader                            Shader the step-up checker's line is drawn with.
 mdd_stepup_debug                             Prints the step-up checker's verdict whenever it changes.
 
+--------------------
+11. oDFe engine fork
+--------------------
+savevars                                     Saves the cvars that match a name or pattern to a config file.
+con_mouse                                    Mouse pointer in the console: select, copy and paste text.
+con_paste_newline                            Pasting several lines into the console enters each of them.
+demo_showline                                Draws the path a demo's player took, in the map you are playing.
+demo_clearlines                              Removes every line drawn by demo_showline.
+ent_info                                     Inspects the map entity under the crosshair.
+r_renderTriggerBrushes                       Draws triggers, clips, slick and noimpact surfaces, coloured by kind.
+
 ------------------
-11. Usage examples
+12. Usage examples
 ------------------
 mdd_help mdd_jumpshoot
     Help for the +mdd_jumpshoot button.

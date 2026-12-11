@@ -1,0 +1,57 @@
+============================
+CVAR: r_renderTriggerBrushes
+============================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+--------------------------------
+r_renderTriggerBrushes <0|1>
+r_renderClipBrushes <0|1>
+r_renderSlickSurfaces <0|1>
+r_renderNoimpactSurfaces <0|1|2>
+r_renderTriggerBrushesXray <0|1>
+--------------------------------
+
+--------------
+1. Information
+--------------
+Draws triggers, clips, slick and noimpact surfaces, coloured by kind.
+
+oDFe's overlays for what a map does not show, with the fork's colours:
+
+r_renderTriggerBrushes      triggers yellow; the ones (and the buttons) that start the timer green, the ones that stop it pink.
+r_renderClipBrushes         player clips red; weapon clips and full clips orange.
+r_renderSlickSurfaces       slick surfaces.
+r_renderNoimpactSurfaces    purple: solid faces with surfaceparm noimpact, the ones that swallow missiles without an explosion. 2: the sky as well.
+r_renderTriggerBrushesXray  the start and stop triggers and buttons through walls, whether or not r_renderTriggerBrushes is on.
+
+Each has a ...Shader cvar (default tcRenderShader) for the shader it is drawn with.
+
+Default: "0"   Added: 2026-12-02
+
+--------
+2. Notes
+--------
+This is part of the engine, not of the proxymod: it needs the oDFe build from the fork justkairos/oDFe (branch all-kairos-upgrades) and works with any cgame. The first three cvars are oDFe's own; the colours by kind, the noimpact overlay and the xray cvar are the fork's.
+
+-----------------
+3. Usage examples
+-----------------
+bind kp_slash "toggle r_renderTriggerBrushes; toggle r_renderClipBrushes; toggle r_renderSlickSurfaces"
+    One key for all three.
+
+r_renderTriggerBrushesXray 1
+    Always see where the timer starts and stops.
+
+r_renderNoimpactSurfaces 1
+    Find the walls a rocket will not explode on.
+
+-----------
+4. See also
+-----------
+ent_info, mapinfo
+mdd_help mdd for the overview.
+

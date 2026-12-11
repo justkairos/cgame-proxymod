@@ -1,0 +1,40 @@
+=======================
+CVAR: con_paste_newline
+=======================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+-----------------------
+con_paste_newline <0|1>
+-----------------------
+
+--------------
+1. Information
+--------------
+Pasting several lines into the console enters each of them.
+
+0: only the first line of the clipboard is pasted.
+1: every line is pasted and entered, as if Enter was pressed after each. A line that does not start with / or \ gets Tab pressed first, which makes it a command. A last line without a line break at its end is left in the input line.
+
+Default: "0"   Added: 2026-11-30
+
+--------
+2. Notes
+--------
+This is part of the engine, not of the proxymod: it needs the oDFe build from the fork justkairos/oDFe (branch all-kairos-upgrades) and works with any cgame.
+
+-----------------
+3. Usage examples
+-----------------
+con_paste_newline 1
+    Paste a whole list of binds or settings at once.
+
+-----------
+4. See also
+-----------
+con_mouse, savevars
+mdd_help mdd for the overview.
+

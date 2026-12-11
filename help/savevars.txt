@@ -1,0 +1,49 @@
+=================
+COMMAND: savevars
+=================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+-------------------------------------
+savevars <name or pattern> <filename>
+-------------------------------------
+
+--------------
+1. Information
+--------------
+Saves the cvars that match a name or pattern to a config file.
+
+Writes every variable whose name matches to <filename> in the mod folder, as a config that sets them again when it is run with exec. * in the pattern stands for any characters, ? for one. .cfg is added if the name has no ending.
+
+Nothing is written, and no file is replaced, when nothing matches. A variable that is read only, or whose value a config could not hold (a quote or a line break in it), is skipped and named. A value that is waiting for a restart is saved as the new value.
+
+Added: 2026-11-30
+
+--------
+2. Notes
+--------
+This is part of the engine, not of the proxymod: it needs the oDFe build from the fork justkairos/oDFe (branch all-kairos-upgrades) and works with any cgame.
+
+This saves variables. For the output of a command use grep or match with a file name, or clipboard.
+
+-----------------
+3. Usage examples
+-----------------
+savevars mdd_snap* snapvars.cfg
+    All snap hud settings into defrag/snapvars.cfg.
+
+savevars mdd_* proxymod
+    Every proxymod cvar into proxymod.cfg.
+
+exec snapvars
+    Load them again.
+
+-----------
+4. See also
+-----------
+grep, match, clipboard, mdd_search
+mdd_help mdd for the overview.
+

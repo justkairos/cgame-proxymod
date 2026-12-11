@@ -1,0 +1,47 @@
+=======================
+CVAR / BUTTON: ent_info
+=======================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+--------------
+ent_info <0|1>
++ent_info
+--------------
+
+--------------
+1. Information
+--------------
+Inspects the map entity under the crosshair.
+
+1, or while +ent_info is held: the entity under the crosshair is outlined, lines are drawn to what it targets (cyan) and from what targets it (orange), and its keys and spawnflags are printed to the console.
+
+ent_info_show   the kinds of entity that are picked: triggers doors buttons movers targets spawns items lights misc (also: points brushes all). Default: all of those but lights.
+ent_info_help   1 (default): also prints what Radiant's entity definitions say about the class, its keys and all its spawnflags. 0: only the keys and the set spawnflags.
+r_renderPointEntities   draws a box around point entities of the kinds in ent_info_show, in Radiant's colours. 1: hidden by walls, 2: through walls. They are also drawn while ent_info is active.
+
+Default: "0"   Added: 2026-12-09
+
+--------
+2. Notes
+--------
+This is part of the engine, not of the proxymod: it needs the oDFe build from the fork justkairos/oDFe (branch all-kairos-upgrades) and works with any cgame.
+
+-----------------
+3. Usage examples
+-----------------
+bind i +ent_info
+    Hold to see what the thing you are looking at is and what it is wired to.
+
+ent_info_show "triggers targets"
+    Only pick triggers and target_ entities.
+
+-----------
+4. See also
+-----------
+r_renderTriggerBrushes, mapinfo
+mdd_help mdd for the overview.
+

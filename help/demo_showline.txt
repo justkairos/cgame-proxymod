@@ -1,0 +1,64 @@
+======================
+COMMAND: demo_showline
+======================
+
+1. Information
+2. Settings
+3. Notes
+4. Usage examples
+5. See also
+
+--------------------
+demo_showline <demo>
+demo_showline
+demo_showline 0
+--------------------
+
+--------------
+1. Information
+--------------
+Draws the path a demo's player took, in the map you are playing.
+
+demo_showline <demo>   loads the path of the demo's recording player and draws it. The name is relative to demos/. The same demo again removes just that line. Up to 16 lines can be shown at once.
+demo_showline          lists the loaded lines.
+demo_showline 0        (or "") removes every line, as demo_clearlines does.
+
+The demo has to be of the map that is loaded. By default the line is coloured by speed, blue for slow to red for fast.
+
+Added: 2026-12-04
+
+-----------
+2. Settings
+-----------
+demo_lineGradient 1    colour by speed; 0: one colour per line.
+demo_lineColor ""     the colour when the gradient is off, as RRGGBB hex; empty: a different one per line.
+demo_lineWidth 2       width in game units.
+demo_lineAlpha 0.8     opacity, 0 to 1.
+demo_lineXray 0        1: drawn through walls.
+demo_lineOffset -20    height relative to the player origin; -24 is the feet.
+demo_lineSpeedMax 0    the speed shown as red; 0: the top speed of the loaded lines.
+demo_lineDistance 0    lines further away than this are not drawn; 0: no limit.
+
+--------
+3. Notes
+--------
+This is part of the engine, not of the proxymod: it needs the oDFe build from the fork justkairos/oDFe (branch all-kairos-upgrades) and works with any cgame.
+
+-----------------
+4. Usage examples
+-----------------
+bind F5 "bestdemo demo_showline"
+    Toggle the line of your best run on this map (bestdemo is the proxymod's).
+
+demo_showline "tricks/run1[df.vq3]00.09.900(kairos.AMERICA).dm_68"
+    A demo from a subfolder.
+
+demo_clearlines
+    Remove all lines.
+
+-----------
+5. See also
+-----------
+demo_clearlines, bestdemo, getdemos
+mdd_help mdd for the overview.
+

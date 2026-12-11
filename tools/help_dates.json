@@ -2,6 +2,11 @@
  "alias": "2026-11-25",
  "bestdemo": "2026-12-05",
  "clipboard": "2026-11-25",
+ "con_mouse": "2026-11-30",
+ "con_paste_newline": "2026-11-30",
+ "demo_clearlines": "2026-12-04",
+ "demo_showline": "2026-12-04",
+ "ent_info": "2026-12-09",
  "getdemos": "2026-12-05",
  "grep": "2026-11-25",
  "history": "2026-12-03",
@@ -87,5 +92,7 @@
  "pk3files": "2026-11-25",
  "pk3folders": "2026-11-25",
  "pk3search": "2026-11-25",
+ "r_renderTriggerBrushes": "2026-12-02",
+ "savevars": "2026-11-30",
  "unalias": "2026-11-25"
 }

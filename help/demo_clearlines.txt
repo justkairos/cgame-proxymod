@@ -1,0 +1,39 @@
+========================
+COMMAND: demo_clearlines
+========================
+
+1. Information
+2. Notes
+3. Usage examples
+4. See also
+
+---------------
+demo_clearlines
+---------------
+
+--------------
+1. Information
+--------------
+Removes every line drawn by demo_showline.
+
+Unloads all demo path lines.
+
+Added: 2026-12-04
+
+--------
+2. Notes
+--------
+This is part of the engine, not of the proxymod: it needs the oDFe build from the fork justkairos/oDFe (branch all-kairos-upgrades) and works with any cgame.
+
+-----------------
+3. Usage examples
+-----------------
+demo_clearlines
+    Remove all lines.
+
+-----------
+4. See also
+-----------
+demo_showline
+mdd_help mdd for the overview.
+
